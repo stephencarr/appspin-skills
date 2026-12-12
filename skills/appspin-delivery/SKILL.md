@@ -90,6 +90,9 @@ run it again here. Each piece's file, and who owns it, is in the reference's
    - for an App with staging, a `/health` that reports `commit`, and the
      `noindex` header on staging's responses; the staging gate arrives as
      step 7 says;
+   - for an App on Cloudflare, a proposal to build its absolute addresses from
+     `SITE_ORIGIN`, as [references/cloudflare.md](references/cloudflare.md)
+     says;
    - an open `explore log` item, empty, where the backlog has none;
    - where the project keeps its hooks in husky's `.husky/`,
      `sh .githooks/pre-push "$@" || exit 1` as its pre-push's first command,

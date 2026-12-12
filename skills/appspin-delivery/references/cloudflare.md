@@ -10,7 +10,8 @@ the App with one account API token, kept as a repository secret. Their logic is
 
 - **Two workers, one config, `wrangler.jsonc`.** Production is the config's top
   level, `<app>`, its top-level `name` key; staging is `env.staging`,
-  `<app>-staging`. Each sets an `ENV` variable. A D1 database is bound by
+  `<app>-staging`. Each sets an `ENV` variable, and a `SITE_ORIGIN` variable
+  once [the addresses](#the-addresses) are known. A D1 database is bound by
   `database_name`, the worker's name, with no `database_id`: wrangler finds it
   by name, and each merge creates it where it is missing.
 - **`GET /health`** returns
@@ -28,6 +29,12 @@ the App with one account API token, kept as a repository secret. Their logic is
   staging's address. Adopt writes the code that sends the header, and the
   `_headers` rule where the App has static assets, with `/health`. It proposes
   them in a project with an App.
+- **Absolute addresses come from `SITE_ORIGIN`.** Each worker's `SITE_ORIGIN`
+  variable holds its environment's `origin` from the `delivery.json` file. The App builds
+  a page's absolute addresses from it, such as its canonical link and its
+  `og:url`. Staging's links then name staging, and production's name its `origin`
+  even when a candidate's preview URL serves the page. In a project with an App,
+  adopt proposes the code that builds them.
 - **`.gitignore` lists `.wrangler/`,** since an untracked file there sends every
   promote to a worktree.
 - **The workflows,** package pieces adopt writes once `roles.deploy` is
@@ -81,8 +88,18 @@ pull request is the "yes" for what the merge creates.
 Write `roles.deploy` in `delivery.json` and commit it on adopt's branch, since adopt's script refuses uncommitted changes. Run the script again, which writes the workflows, then push the branch. The `deploy` workflow's
 `subdomain` job prints `subdomain: <name>`, and registers one from the
 repository owner's name where the account has none, adding `, registered now`. Read it with `gh run view --log`. Then, before the pull
-request opens, write `subdomain` and both environments in `delivery.json`,
-commit them, and run adopt's script again, so the branch has the staging gate.
+request opens, write `subdomain` and both environments in `delivery.json`, and
+each environment's `SITE_ORIGIN` variable in the `wrangler.jsonc` file. Where
+the project keeps generated types, run `wrangler types --strict-vars=false`, as
+adopt's `types` command expects. Commit them, and run
+adopt's script again, so the branch has the staging gate.
+
+Nothing checks that production's `origin` and `SITE_ORIGIN` agree, so change both
+on one branch, where review sees them together. They change when production
+gets a custom domain, which the operator attaches in the Cloudflare dashboard,
+as Cloudflare's
+[Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+page shows.
 
 ## Each merge
 
