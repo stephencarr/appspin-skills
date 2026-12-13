@@ -49,9 +49,9 @@ the App with one account API token, kept as a repository secret. Their logic is
   `origin` (`https://<worker>.<subdomain>.workers.dev`), and `dir` where the
   worker is not at the root; and `ci.required` `["deploy (production)"]`, so
   promote refuses a commit whose upload never ran. No account id.
-- **The runner:** `build`, where the App has a build step; `migrate`, where it
-  has migrations, which migrates the environment `CLOUDFLARE_ENV` names,
-  staging, or production when it is empty, as wrangler reads it; `smoke`, whose `ORIGIN` defaults to staging's address; and
+- **The runner:** `build`, where the App has a build step; `migrate`, which the
+  project writes where it has migrations, as [Migrations](#migrations) says;
+  `smoke`, whose `ORIGIN` defaults to staging's address; and
   `e2e`, with no default.
 - **`smoke.steps`:** `answers`, `environment`, and, where the App has a
   database, `connected`, against `/health`, and one probe per key page, each
@@ -116,11 +116,84 @@ in the environment, such as a build's public keys or a database's address;
 keep them as environment secrets, not repository secrets, which every job
 reads. Each builds with the runner's `build`, where there is one, and creates
 any D1 database its config binds that is missing. Staging then applies its
-migrations with the runner's `migrate` and deploys. Production deploys once
-where its worker does not exist yet, so it serves that commit until the first
+migrations with the runner's `migrate`, where the `delivery.json` file's
+`migrate` key is `true`, and deploys. Production deploys once where its worker
+does not exist yet, so it serves that commit until the first
 promote, then uploads the candidate with
 `wrangler versions upload --tag <commit>`. Staging goes first, and a failure
 there cancels production's upload.
+
+## Migrations
+
+Once an App on Workers has a D1 or Supabase database and its first migration,
+set it up to migrate, on a branch. The project writes its `migrate` command;
+adopt does not. A migration only adds, as the standard's
+[Database migrations](../standard.md#database-migrations) says, until a later
+item removes or constrains what it added.
+
+`verify`'s `migrations` check enforces that. It fails a changed migration that
+drops, deletes, updates, renames, retypes, truncates, or constrains, unless a
+comment line at its top starts `-- removes:`, such as
+`-- removes: users.email, unused since #12`. It fails a deleted or renamed
+migration. It fails an edit to a migration on `main`, unless the edit adds a
+comment line at its top that starts `-- edits:` and says why. A table made with
+`CREATE TABLE IF NOT EXISTS` counts as one that already exists, so a later
+change to it in the same file fails; use a plain `CREATE TABLE` for a new one.
+
+1. Add a `migrate` command that applies the migrations to the environment the
+   `CLOUDFLARE_ENV` variable names: staging, or production when it is empty.
+   The workflows run it with no terminal, so it must fail, not prompt, when a
+   secret is missing: a prompt with no input can exit 0, which reads as a pass.
+   - With D1, where `DB` is the database's binding name in the wrangler config,
+     wrangler reads `CLOUDFLARE_ENV` itself:
+
+     ```make
+     migrate:
+     	@npx wrangler d1 migrations apply DB --remote
+     ```
+
+   - With Supabase, add the `supabase` package, its command-line tool, to the
+     `package.json` file's `devDependencies`, so `npx` runs the pinned version.
+     The command is `@npx supabase db push --yes --db-url "$${DATABASE_URL:?}"`,
+     where `$$` is make's `$`. In an npm script, it is
+     `"migrate": "supabase db push --yes --db-url \"${DATABASE_URL:?}\""`. The
+     `:?` makes the command fail when the variable is empty or unset.
+
+   Expected: the task runner's dry run, such as `make -n migrate`, prints the
+   command.
+
+2. With Supabase, the operator sets the `DATABASE_URL` secret in each of the
+   repository's `staging` and `production` environments before the next merge,
+   to that environment's address on Supabase's session pooler, port 5432; the
+   direct address needs IPv6, which many hosts lack. Expected: each environment
+   lists the secret.
+3. Add `"migrate": true` to the `delivery.json` file. Expected: where the App has
+   staging, the next merge's `deploy (staging)` job log shows the migrations
+   applied before the deploy; the next promote prints a `migrate` line.
+4. Copy the `migrations` line from the installed package's
+   `.agents/skills/appspin-delivery/assets/checks/verify.steps` file into the
+   project's `.config/appspin/verify.steps` file. Its argument is D1's folder,
+   `migrations` unless the wrangler config's `migrations_dir` names another; for
+   Supabase, change it to `supabase/migrations`. Expected: the task runner's
+   `verify` prints
+   `migrations: <n> changed file(s) only add, or say what they remove`.
+
+Without staging, a merge runs no migration, and promote runs them first, on
+production.
+
+## Fix a migration
+
+- **Staging's migration failed:** the agent fixes the file on a branch, since
+  the database records only a file that ran, and adds an `-- edits:` line, such
+  as `-- edits: failed on staging`. The `migrations` check reads the whole file
+  again, so what it removes still needs `-- removes:`. Expected: the next
+  merge's deploy applies it.
+- **Promote refused with `the migration failed.`:** the file usually meets data
+  that staging lacks. The operator fixes that data by hand, or the agent changes
+  the file so that it runs and makes the same change, with an `-- edits:` line.
+  Expected: the next promote's `migrate` line passes.
+- **A migration that adds ran, and is wrong:** the agent adds a new one that
+  adds what was meant. Expected: the next merge's deploy applies it.
 
 ## Promote
 

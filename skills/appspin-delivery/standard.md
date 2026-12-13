@@ -432,7 +432,7 @@ too, and any migration that ran stays applied.
 Going back never undoes a migration. Restoring production's database is the last
 resort, for damaged data, since a restore loses every write made after its
 restore point, so know how you would restore before you migrate. The
-[how-to](how-to.md#migrate-a-database) has the commands for D1 and Supabase.
+[how-to](how-to.md#fix-a-migration) says how to restore on D1 and Supabase.
 
 ## Operate
 
