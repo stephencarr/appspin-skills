@@ -62,10 +62,11 @@ Act on what comes back with superpowers' `receiving-code-review`, or on your own
 the same way: verify each finding against the branch's backlog items, their
 acceptance criteria and Out of scope alike.
 
-Each migration file the branch adds or changes whose first line starts with
-`-- removes:` is a finding of its own, whatever the reviewers say: what it
-removes could still be used by a build the operator might go back to. It takes
-outcome 2, the operator's call; a review that runs on its own records it
+Each migration file the branch adds or changes with a comment line at its top
+that starts `-- removes:` or `-- edits:` is a finding of its own, whatever the
+reviewers say: what it removes could still be used by a build the operator
+might go back to, and an edit never reaches a database that already ran it.
+It takes outcome 2, the operator's call; a review that runs on its own records it
 `operator not asked`, changes nothing, and files nothing, whatever the file
 breaks.
 
@@ -129,7 +130,8 @@ skip the documents' review, and record each as
 
 After each round, start a round judge in a fresh context with
 [references/judge.md](references/judge.md), the finding rule above, with the
-two findings of their own before it, on a `-- removes:` migration and on a
+two findings of their own before it, on a `-- removes:` or `-- edits:`
+migration and on a
 change to what the checks run, the
 branch's backlog items, the project's `AGENTS.md`, every round's findings and
 what became of each, every earlier judge line, the **Settled** list and the

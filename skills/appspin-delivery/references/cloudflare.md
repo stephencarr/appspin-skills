@@ -10,7 +10,8 @@ the App with one account API token, kept as a repository secret. Their logic is
 
 - **Two workers, one config, `wrangler.jsonc`.** Production is the config's top
   level, `<app>`, its top-level `name` key; staging is `env.staging`,
-  `<app>-staging`. Each sets an `ENV` variable, and a `SITE_ORIGIN` variable
+  `<app>-staging`. Each sets an `ENV` variable. Where the App builds absolute
+  addresses, such as a canonical link, each also sets a `SITE_ORIGIN` variable
   once [the addresses](#the-addresses) are known. A D1 database is bound by
   `database_name`, the worker's name, with no `database_id`: wrangler finds it
   by name, and each merge creates it where it is missing.
@@ -23,14 +24,17 @@ the App with one account API token, kept as a repository secret. Their logic is
   own, and proposes the endpoint in a project with an App.
 - **Search engines never index staging.** The worker adds the
   `X-Robots-Tag: noindex` header to every response where `ENV` is `staging`, and
-  never in production. Static assets skip the worker. So where the App has
-  them, its `_headers` file adds the same header to
+  never in production. An App that builds once per environment may set the header
+  in its staging build instead, such as in its framework's header settings.
+  Static assets skip the worker either way. So where the App has them, its
+  `_headers` file adds the same header to
   `https://<app>-staging.<subdomain>.workers.dev/*`, which matches only
   staging's address. Adopt writes the code that sends the header, and the
   `_headers` rule where the App has static assets, with `/health`. It proposes
   them in a project with an App.
-- **Absolute addresses come from `SITE_ORIGIN`.** Each worker's `SITE_ORIGIN`
-  variable holds its environment's `origin` from the `delivery.json` file. The App builds
+- **Absolute addresses come from `SITE_ORIGIN`.** In an App that builds
+  absolute addresses, each worker's `SITE_ORIGIN` variable holds its
+  environment's `origin` from the `delivery.json` file. The App builds
   a page's absolute addresses from it, such as its canonical link and its
   `og:url`. Staging's links then name staging, and production's name its `origin`
   even when a candidate's preview URL serves the page. In a project with an App,
@@ -55,10 +59,12 @@ the App with one account API token, kept as a repository secret. Their logic is
   `-staging`, and production otherwise, a candidate's preview URL included.
 - **The `robots` probe** in `smoke.steps` answers part of the right-environment
   question. It requests a key page that answers 200 without a redirect, `/` by
-  default. Like the rest of the file, it decides by host. Where the host has
-  `-staging`, the response must carry the `X-Robots-Tag: noindex` header. On a
-  candidate's preview URL, whose host starts with eight hexadecimal characters
-  and a dash, it checks only the 200, since
+  default. It judges the final response's status and headers, so a page that
+  sends `103 Early Hints` first passes. Like the rest of the file, it decides by
+  host. Where the host has `-staging`, the response must carry the
+  `X-Robots-Tag: noindex` header. On a candidate's preview URL, whose host
+  starts with eight hexadecimal characters and a dash, it checks only the 200,
+  since
   [Cloudflare adds the header there](https://developers.cloudflare.com/workers/versions-and-deployments/preview-urls/).
   Anywhere else, such as production or a local copy, the response must lack
   it. Its control expects the same page to lack `Content-Type`, a header every
@@ -88,9 +94,10 @@ pull request is the "yes" for what the merge creates.
 Write `roles.deploy` in `delivery.json` and commit it on adopt's branch, since adopt's script refuses uncommitted changes. Run the script again, which writes the workflows, then push the branch. The `deploy` workflow's
 `subdomain` job prints `subdomain: <name>`, and registers one from the
 repository owner's name where the account has none, adding `, registered now`. Read it with `gh run view --log`. Then, before the pull
-request opens, write `subdomain` and both environments in `delivery.json`, and
-each environment's `SITE_ORIGIN` variable in the `wrangler.jsonc` file. Where
-the project keeps generated types, run `wrangler types --strict-vars=false`, as
+request opens, write `subdomain` and both environments in `delivery.json`. Where
+the App builds absolute addresses, also write each environment's `SITE_ORIGIN`
+variable in the `wrangler.jsonc` file. Where the project keeps generated types,
+run `wrangler types --strict-vars=false`, as
 adopt's `types` command expects. Commit them, and run
 adopt's script again, so the branch has the staging gate.
 

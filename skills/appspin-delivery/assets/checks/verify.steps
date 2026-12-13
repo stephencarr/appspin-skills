@@ -4,7 +4,7 @@
 # every project
 secrets        gitleaks git --no-banner --redact --verbose .
 
-# an App with database migrations: each new migration only adds, or says what it removes; the argument is its folder
+# an App with database migrations: each new migration only adds, or says what it removes, and none on the default branch is edited unless it says why; the argument is its folder
 migrations     node .agents/skills/appspin-delivery/scripts/migrations.mjs migrations
 
 # a project with shell scripts of its own

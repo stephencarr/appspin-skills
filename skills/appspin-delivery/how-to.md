@@ -173,8 +173,13 @@ promote runs it on production before the candidate's smoke.
    `.agents/skills/appspin-delivery/assets/checks/verify.steps` file into your
    `.config/appspin/verify.steps` file. Its argument, `migrations`, is D1's
    folder; for Supabase, change it to `supabase/migrations`. The step fails a
-   changed migration that drops, renames, retypes, truncates, or constrains,
-   unless its first line starts `-- removes:`. Expected: `make verify` prints
+   changed migration that drops, deletes, updates, renames, retypes, truncates,
+   or constrains, unless a comment line at its top starts `-- removes:`. The step
+   also fails a deleted or renamed migration, and an edit to a migration on
+   `main` unless the edit adds a comment line at its top that starts `-- edits:`.
+   A table made with `CREATE TABLE IF NOT EXISTS` counts as one that already
+   exists, so a later change to it in the same file fails; use a plain
+   `CREATE TABLE` for a new one. Expected: `make verify` prints
    `migrations: 0 changed file(s) only add, or say what they remove`.
 4. With Supabase:
    - For staging's and production's database addresses, use Supabase's session
@@ -213,7 +218,8 @@ writes what it refuses.
    remove, or always writes what the new constraint requires. Expected: the
    item's pull request merges.
 2. Promote it. Expected: promote prints `production now serves <id>`.
-3. In a later item, write the migration. Its first line starts `-- removes:`,
+3. In a later item, write the migration. A comment line at its top starts
+   `-- removes:`,
    then says what it removes and why, such as
    `-- removes: users.email, unused since #12`. The check reads only that
    start; review shows you the whole file.
@@ -227,11 +233,15 @@ writes what it refuses.
 ## Fix a migration
 
 1. If staging's migration failed, fix the file on a branch, since a failed file
-   isn't recorded as run. Expected: the next merge's deploy applies it.
+   isn't recorded as run. Add a comment line at its top that starts `-- edits:`
+   and says why, such as `-- edits: failed on staging`. The check reads the whole
+   file again, so anything the file removes still needs `-- removes:`. Review asks for
+   your call on the file. Expected: the next merge's
+   deploy applies it.
 2. If promote refused with `the migration failed.`, the file usually meets data
    that staging lacks. Fix that data by hand, or change the file so that it runs
-   and makes the same change. Expected: the next promote's `migrate` line
-   passes.
+   and makes the same change, with an `-- edits:` line as in step 1. Expected:
+   the next promote's `migrate` line passes.
 3. If a migration that adds ran but is wrong, add a new one that adds what was
    meant. Expected: the next merge's deploy applies it.
 4. If a migration damaged production's data or removed the wrong thing, go
@@ -240,9 +250,9 @@ writes what it refuses.
    production's database, and staging's, to a time before the migration ran:
    `npx wrangler d1 time-travel restore DB --timestamp=<time>`, or Supabase's
    dashboard. A restore loses every later write, and the database no longer
-   records the file as run, so change the file so that it makes only the change
-   the code on `main` needs before you promote again. Expected: what the
-   migration damaged or removed is back as it was.
+   records the file as run. Before you promote again, change the file so that it
+   makes only the change the code on `main` needs, with an `-- edits:` line as in
+   step 1. Expected: what the migration damaged or removed is back as it was.
 
 ## Set up a clone
 

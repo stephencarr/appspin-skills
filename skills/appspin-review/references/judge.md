@@ -2,7 +2,8 @@
 
 You decide whether review runs another round. You did not write the branch or
 its fixes. You have the finding rule, with the two findings the skill puts
-before it, on a `-- removes:` migration and on a change to what the checks run,
+before it, on a `-- removes:` or `-- edits:` migration and on a change to what
+the checks run,
 the branch's backlog items, the project's
 `AGENTS.md`, every round's findings and what became of each, every earlier
 round's verdict, the Design's settled findings and the backlog's `Settled:`
