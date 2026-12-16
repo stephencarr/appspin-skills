@@ -28,7 +28,14 @@ sha=$(resolve "$sha" || { git fetch -q origin && resolve "$sha"; }) || {
   exit 2
 }
 short() { printf '%s' "${1:0:7}"; }
-served() { curl -sf --max-time 5 --retry 2 --retry-connrefused "$origin/health" | node -p 'JSON.parse(require("fs").readFileSync(0)).commit ?? ""' 2> /dev/null; }
+# A file, not a pipe: curl --retry writes every retried 503's body to stdout.
+served() {
+  local body
+  body=$(mktemp) || return
+  curl -s -o "$body" --max-time 5 --retry 2 --retry-connrefused "$origin/health"
+  node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).commit ?? ""' "$body" 2> /dev/null
+  rm -f "$body"
+}
 output() { [ -z "${GITHUB_OUTPUT:-}" ] || printf '%s\n' "served=$1" "origin=$origin" "runner=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).roles?.runner ?? "make"' "$MANIFEST")" >> "$GITHUB_OUTPUT"; }
 
 if [ -n "$now" ]; then

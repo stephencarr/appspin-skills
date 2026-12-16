@@ -64,6 +64,8 @@ run it again here. Each piece's file, and who owns it, is in the reference's
    [default](reference.md#roles) for a role it lacks. A Software Package has no
    deploy role. For an App's deploy role, offer the default, Cloudflare Workers
    with D1, which follows [references/cloudflare.md](references/cloudflare.md).
+   For an App's monitor role, offer the default, UptimeRobot, which follows
+   [references/uptimerobot.md](references/uptimerobot.md).
    Ask for the knowledge base's repository on a first adoption. For a tool the
    package has no adapter for, name the [contract](reference.md#roles) clause it
    cannot meet and leave the role unfilled, proposing an adapter for the package
@@ -87,8 +89,9 @@ run it again here. Each piece's file, and who owns it, is in the reference's
      as development dependencies with the lockfile updated, and `setup`
      installs its browser after the hooks line; renaming the App's own
      command for its flows to `e2e` is proposed with its CI job;
-   - for an App with staging, a `/health` that reports `commit`, and the
-     `noindex` header on staging's responses; the staging gate arrives as
+   - for an App with staging or a monitor, a `/health` that reports `commit`
+     and answers 503 when the App's database check fails, and for staging the
+     `noindex` header on its responses; the staging gate arrives as
      step 7 says;
    - for an App on Cloudflare that builds absolute addresses, a proposal to build
      them from `SITE_ORIGIN`, as
@@ -150,7 +153,9 @@ request.
 A trial takes a newcomer from an empty folder once round the delivery loop,
 through to production, using all four skills. Offer it when adopt runs in a
 repository with no code of its own. The newcomer does only what a person must:
-sign in, create one token, approve, merge, and say "yes" to each promote.
+sign in, create one token, approve, merge, say "yes" to each promote, and
+give the monitor an email, activate its account, and turn on its two-factor
+authentication.
 
 When they accept, and in every reply after that starts a stage, show the
 checklist once, its `◼` on the stage the reply ends in, in this form, in a code block,
@@ -229,7 +234,8 @@ on "another round", go on as `appspin-review` says. An explore run's budget is
 5. **Merge:** the deploy workflow deploys staging and uploads the candidate,
    and the staging gate runs; explain each check as it reports.
 6. **Promote,** on their "yes": migrate, smoke the candidate, move, smoke
-   production, and tag; report each step's result.
+   production, and tag; report each step's result, then, on the trial's first promote, register the
+   monitor's check.
 7. **Explore** production with `appspin-explore`, as one `claude -p` run that
    loads the Playwright server its **The tools** section names through
    `--mcp-config`, as its **On a schedule** script does, since a session cannot
@@ -240,10 +246,12 @@ on "another round", go on as `appspin-review` says. An explore run's budget is
 8. **The second item,** through stages 4 to 6, with no note.
 9. **The end,** once the second promote's steps are reported. List what the trial made: the repository, the two workers and
    their databases, and the token, and the `workers.dev` subdomain where the
-   deploy workflow's `subdomain` job said it registered one. If it was only a
-   trial, they delete them by hand: `gh auth refresh -h github.com -s
+   deploy workflow's `subdomain` job said it registered one, and the
+   UptimeRobot check. If it was only a trial, they delete them by hand: `gh auth refresh -h github.com -s
 delete_repo`, then `gh repo delete <owner>/<name>`; the workers and databases
-   on the Cloudflare dashboard; and the token on its **API Tokens** page. Stop
+   on the Cloudflare dashboard; the token on its **API Tokens** page; and the
+   check on UptimeRobot's dashboard, and the account in its settings if the
+   trial created it. Stop
    the local App, and delete nothing else yourself. If they keep the project,
    give them the token's page, `https://dash.cloudflare.com/profile/api-tokens`,
    and recommend limiting it to the App's two workers, where the page offers
@@ -338,3 +346,7 @@ back, see [the how-to](how-to.md#go-back-to-an-earlier-release).
   number raised, or its patch number with `--patch`, and pushes the tag. It
   refuses a commit before the current release: a package goes back by a revert
   on `main`, released as the next version.
+
+After an App's promote, register the monitor's check, as its reference says,
+where the commit production now serves sets `roles.monitor` and no older deploy
+tag's commit does, so it registers once.

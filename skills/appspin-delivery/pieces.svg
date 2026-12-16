@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 868" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">
     <title>The pieces of the appspin delivery package</title>
-  <desc>Left, the package: the standard and its how-to and reference, four skills, and the installer; the delivery skill shows its steps, its scripts, its adapters, its templates, in three groups: templates for a change, agents' instructions, and the checks with what runs them. Right, your repository: AGENTS.md, the task runner and what each of its commands runs, the CI workflows, and the files tagged «package»: the push hook and the pull request template; and delivery.json, which holds the nine roles and the tool that fills each, grouped by how each is reached: repo and deploy through an adapter; runner and ci by running what the repository holds; harness, coding, review, and backlog where the agent works; and the knowledge base outside the code. The installer installs the package into the repository, adopt writes it, AGENTS.md sends agents to the standard, the task runner calls the delivery skill's scripts and reaches the two adapter roles, and the task runner and the CI workflows run on their roles' tools.</desc>
+  <desc>Left, the package: the standard and its how-to and reference, four skills, and the installer; the delivery skill shows its steps, its scripts, its adapters, its templates, in three groups: templates for a change, agents' instructions, and the checks with what runs them. Right, your repository: AGENTS.md, the task runner and what each of its commands runs, the CI workflows, and the files tagged «package»: the push hook and the pull request template; and delivery.json, which holds the ten roles and the tool that fills each, grouped by how each is reached: repo and deploy through an adapter; runner and ci by running what the repository holds; harness, coding, review, and backlog where the agent works; and the knowledge base and the monitor outside the code. The installer installs the package into the repository, adopt writes it, AGENTS.md sends agents to the standard, the task runner calls the delivery skill's scripts and reaches the two adapter roles, and the task runner and the CI workflows run on their roles' tools.</desc>
   <style>
     .phase { fill: #f6f8fa; stroke: #d0d7de; }
     .step { fill: #ffffff; stroke: #57606a; }
@@ -29,7 +29,7 @@
   </defs>
 
   <!-- the package -->
-  <rect class="phase" x="20" y="20" width="320" height="780" rx="6"/>
+  <rect class="phase" x="20" y="20" width="320" height="828" rx="6"/>
   <text class="title" x="32" y="40" text-anchor="start">THE PACKAGE</text>
   <rect class="step" x="40" y="56" width="280" height="52" rx="6"/>
   <text class="name" x="180" y="78" text-anchor="middle">standard.md</text>
@@ -69,7 +69,7 @@
   <text class="tool" x="180" y="771" text-anchor="middle">bin/</text>
 
   <!-- your repository: its files on the left, delivery.json's roles on the right -->
-  <rect class="phase" x="460" y="20" width="800" height="780" rx="6"/>
+  <rect class="phase" x="460" y="20" width="800" height="828" rx="6"/>
   <text class="title" x="472" y="40" text-anchor="start">YOUR REPOSITORY</text>
   <rect class="step" x="480" y="56" width="340" height="52" rx="6"/>
   <text class="name" x="650" y="78" text-anchor="middle">AGENTS.md</text>
@@ -95,7 +95,7 @@
   <text class="stereo" x="650" y="529" text-anchor="middle">«package»</text>
   <text class="name" x="650" y="546" text-anchor="middle">pull_request_template.md</text>
   <text class="tool" x="650" y="562" text-anchor="middle">.github/</text>
-  <rect class="step" x="910" y="56" width="334" height="728" rx="6"/>
+  <rect class="step" x="910" y="56" width="334" height="776" rx="6"/>
   <text class="name" x="1077" y="80" text-anchor="middle">delivery.json</text>
   <text class="tool" x="1077" y="97" text-anchor="middle">each role and the tool that fills it</text>
   <text class="group" x="932" y="126" text-anchor="start">REACHED THROUGH AN ADAPTER</text>
@@ -129,6 +129,9 @@
   <rect class="step" x="932" y="738" width="296" height="30" rx="6"/>
   <text class="name" x="946" y="758" text-anchor="start">knowledge-base</text>
   <text class="tool" x="1214" y="758" text-anchor="end">any repository</text>
+  <rect class="step" x="932" y="786" width="296" height="30" rx="6"/>
+  <text class="name" x="946" y="806" text-anchor="start">monitor</text>
+  <text class="tool" x="1214" y="806" text-anchor="end">UptimeRobot, for an App</text>
 
   <!-- arrows: solid when something is written or run, dashed when something is read -->
   <path class="flow gate" d="M480 82 H322" marker-end="url(#a)"/>

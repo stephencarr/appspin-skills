@@ -33,7 +33,7 @@ The reference's [Files](reference.md#files) says what each piece is.
 
 ## Roles and adapters
 
-The standard does not pick your tools. It names nine roles, such as the
+The standard does not pick your tools. It names ten roles, such as the
 repository host, the backlog, and the deploy platform. Any tool that meets a
 role's contract can fill one. The `roles` key in the `delivery.json` file
 records each choice. The reference's [Roles](reference.md#roles) lists the
@@ -450,6 +450,11 @@ Monitor finds what the checks missed and turns it into backlog items for
 [Plan](#plan). It does this with `explore` runs, which you or a schedule start.
 After each run, its block goes into the `explore log` backlog item, as the
 explore skill describes.
+
+An App's production is also watched from outside its host, by the monitor
+[role](#roles-and-adapters). It requests production's health address at least
+every five minutes and notifies you when production fails, so an outage
+reaches you before a user reports it.
 
 You decide what happens to each finding, or an agent you set up decides for you.
 A finding you want fixed becomes an item, and later runs test it again until the

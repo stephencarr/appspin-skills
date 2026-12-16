@@ -17,7 +17,9 @@ the App with one account API token, kept as a repository secret. Their logic is
   by name, and each merge creates it where it is missing.
 - **`GET /health`** returns
   `{ "env": "<staging|production>", "db": "ok", "commit": "<sha>" }`, `db`
-  where the App has a database. The commit is the Worker's `COMMIT` variable,
+  where the App has a database. A query as cheap as `select 1` checks it.
+  `/health` answers 503 when `db` is not `ok`, since the
+  [monitor](../reference.md#roles) judges by the status code alone. The commit is the Worker's `COMMIT` variable,
   which each deploy and upload sets. Adopt writes a minimal worker serving it
   and `/` in a repository with no code of its own, after a trial's scaffolder
   where there is one, named in the pull request as the project's
