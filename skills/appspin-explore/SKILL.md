@@ -3,7 +3,6 @@ name: appspin-explore
 description: "Explores a running product, a page, endpoint, command, job, or skill, to find what could be broken, and returns one report. Use when asked to explore, run exploratory testing, try to break a feature, test a fix by using the product, or find what could be broken in a flow, on staging or production, when a project's routine asks for an explore run, or when asked to schedule explore runs. Not for writing automated tests, explaining code, audits such as Lighthouse, or debugging a known bug; it never fixes, files, comments, or commits."
 license: MIT
 compatibility: The default shape needs Playwright MCP through npx, and a Chromium or Chrome; Claude in Chrome needs the extension in the operator's open Chrome and a paid plan. A backlog's own tool reads its memory where one is named; delivery.json, only when the project has one, supplies addresses, the ceiling, the test accounts, and the backlog.
-allowed-tools: Bash Read Write Edit Glob Grep AskUserQuestion
 ---
 
 # appspin-explore
@@ -73,7 +72,8 @@ submit`, which keeps the job alive and reruns it. The script:
   of the project's own, passed with `--mcp-config` and `--strict-mcp-config`,
   never `.mcp.json`, which loads them into every session, and `--allowedTools`
   with `mcp__<server>` for each server the config names, `Skill(appspin-explore)`,
-  `Write(.explore/**)`, `Edit(.explore/**)`, `Grep`, `Glob`, and the backlog
+  `Write(.explore/**)`, `Edit(.explore/**)`, `Grep(./**)` and `Glob(./**)`,
+  since plain `Grep` and `Glob` search outside the checkout, and the backlog
   commands that read and rewrite the `explore log` item, such as
   `Bash(gh issue view:*)` and `Bash(gh issue edit <its number> --body-file:*)`,
   since with prompts off any other command is denied. Allowed tools
@@ -83,9 +83,7 @@ submit`, which keeps the job alive and reruns it. The script:
   prompts off a shell command that reads is denied for a variable, a `$(…)`, or
   a `$` in a `sed` address. Where there is a snapshot, it also tells the run to
   read its memory there with Read, not from the backlog, and gives the
-  `explore log` item's number, so step 4 re-reads that item with a plain
-  command and rewrites it from a file in `.explore/` with `--body-file`, never
-  the snapshot;
+  `explore log` item's number, which step 4 re-reads and rewrites;
 - fails visibly, since a failed run still reports success: on a non-zero exit,
   no `init` or result line in the run's `--output-format stream-json --verbose`
   output, a server not `connected` in the `init` line's `mcp_servers`, a result
@@ -126,7 +124,10 @@ submit`, which keeps the job alive and reruns it. The script:
    since the browser saves what it sees there. Where the harness can, start a
    fresh-context agent with the brief and what step 1 took, so the walk
    carries none of the caller's assumptions; otherwise follow the brief
-   yourself. Sign in only as the project's test
+   yourself. In a scheduled run, tell the walk to observe through the browser
+   and read-only requests, and to write and run no probe or other command,
+   since with prompts off a command the run's tools do not allow is denied, and
+   a denial fails the run. Sign in only as the project's test
    accounts, through its sign-in command, `delivery.json`'s `accounts.signIn`
    or one given; their store is `delivery.json`'s `accounts.store`, else
    `.config/appspin/accounts.json` where `delivery.json` exists, else
@@ -139,9 +140,16 @@ submit`, which keeps the job alive and reruns it. The script:
    `.explore/` in its root `.gitignore` too, since formatters read only that
    one. Then the caller, never the explorer, rewrites the log where step 1 found
    the memory: the `explore log` item with the backlog's own tool, never a
-   snapshot of it, or
-   `memory.md`'s `# Log`, creating the file when there is none. Read it again,
-   so a run that ended meanwhile keeps its block; put this run's block first, in
+   snapshot of it, or `memory.md`'s `# Log`, creating the file when there is
+   none. Read it again, so a run that ended meanwhile keeps its block: in a
+   scheduled run, read the backlog's item into a file in `.explore/`, such as
+   with
+   `gh issue view <n> --json body -q .body > .explore/log-current.md`, then
+   with Read, since a long output is saved outside the checkout, and rewrite it
+   from a file in `.explore/`, such as with
+   `gh issue edit <n> --body-file .explore/log-new.md`. A non-zero exit is a
+   failed re-read: write no log, and say so in what the run
+   returns. Put this run's block first, in
    the shape below; keep at most 30 blocks, dropping the oldest while the host
    refuses the body as too long, and stop and report on any other refusal. A run
    whose backlog has no such item writes none.
