@@ -52,44 +52,31 @@ script opens it.
 
 A scheduled run starts on the operator's machine, from a systemd or launchd
 timer, through `claude -p`; a cloud routine has proved less reliable. Setting
-one up is not a run, and writes outside `.explore/`. Asked to, write the timer
-and a script it starts. The timer names in its `PATH` the directories that hold
-claude, node, and npx, since a timer reads no shell setup; bounds a run's time,
-such as with `TimeoutStartSec` on a systemd `Type=oneshot` service; sends the
-script's output where the operator looks; and, on macOS, has no `KeepAlive` or
-`RunAtLoad`, and is loaded with `launchctl bootstrap`, never `launchctl
-submit`, which keeps the job alive and reruns it. The script:
+one up is not a run, and writes outside `.explore/`. Asked to, set it up with
+this skill's `scripts/explore.sh`, never a timer or script of your own:
 
-- writes `.explore/.gitignore` when there is none, then, for signed-in pages,
-  runs the project's sign-in, since a saved session expires, and stops on its
-  failure;
-- where the memory is a backlog, writes its three records to `.explore/memory-snapshot.md`,
-  in `memory.md`'s three sections, finds the open `explore log` item's number,
-  and stops when the fetch fails;
-- runs `claude -p` with `--permission-prompts none`, so a prompt is denied
-  rather than waited on, `--disallowedTools AskUserQuestion`, since no one
-  answers, `--no-session-persistence`, the browser's servers from a config file
-  of the project's own, passed with `--mcp-config` and `--strict-mcp-config`,
-  never `.mcp.json`, which loads them into every session, and `--allowedTools`
-  with `mcp__<server>` for each server the config names, `Skill(appspin-explore)`,
-  `Write(.explore/**)`, `Edit(.explore/**)`, `Grep(./**)` and `Glob(./**)`,
-  since plain `Grep` and `Glob` search outside the checkout, and the backlog
-  commands that read and rewrite the `explore log` item, such as
-  `Bash(gh issue view:*)` and `Bash(gh issue edit <its number> --body-file:*)`,
-  since with prompts off any other command is denied. Allowed tools
-  add to the settings' and are no sandbox: read-only shell commands such as
-  `curl` run unasked, so the run's credentials are its limit. Its prompt tells
-  the run to search files with Grep and Glob and read them with Read, since with
-  prompts off a shell command that reads is denied for a variable, a `$(…)`, or
-  a `$` in a `sed` address. Where there is a snapshot, it also tells the run to
-  read its memory there with Read, not from the backlog, and gives the
-  `explore log` item's number, which step 4 re-reads and rewrites;
-- fails visibly, since a failed run still reports success: on a non-zero exit,
-  no `init` or result line in the run's `--output-format stream-json --verbose`
-  output, a server not `connected` in the `init` line's `mcp_servers`, a result
-  whose subtype is not `success` or with `is_error`, any
-  `permission_denials`, or no new `.explore/report.md`, or one whose first line
-  says `Blocked:`, as text, emphasis, or a heading.
+1. Add the `explore` key to `delivery.json`, as the delivery reference's
+   manifest says, and the browser's servers in a file of the project's own that
+   `explore.mcp` names, never `.mcp.json`, which loads them into every session.
+   The key's `time` is in UTC: convert the operator's local time into it, and
+   speak to them in local time.
+2. Run `bash <this skill>/scripts/explore.sh install` from the clone the runs
+   should use. Expected: the timer, its time in UTC and local time, and a note
+   if the machine runs it only while the operator is logged in. The timer is a
+   copy: after a change to `explore.time` or `explore.limit`, run `install`
+   again, which replaces it; the rest of the key, and a package upgrade, reach
+   the next run. `uninstall` removes it.
+
+Each run works in a fresh worktree of `explore.checkout`, with the backlog's
+memory written to `.explore/memory-snapshot.md` first, and with prompts off, so
+any tool it is not allowed is denied: it may search with Grep and Glob, read
+with Read, write only in `.explore/`, and run only the commands that read and
+rewrite the `explore log` item; the project's own allow rules add to these.
+Those limits are no sandbox: read-only shell commands such as `curl` run
+unasked, so the run's credentials are its limit. A run fails visibly, on its
+exit code and on each failure the script checks, and says so on the
+`explore log` item. Its evidence, the report included, is kept in `.explore/`
+for eight weeks.
 
 ## A run
 
