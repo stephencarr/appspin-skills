@@ -64,8 +64,12 @@ this skill's `scripts/explore.sh`, never a timer or script of your own:
    should use. Expected: the timer, its time in UTC and local time, and a note
    if the machine runs it only while the operator is logged in. The timer is a
    copy: after a change to `explore.time` or `explore.limit`, run `install`
-   again, which replaces it; the rest of the key, and a package upgrade, reach
-   the next run. `uninstall` removes it.
+   again, which replaces it; the rest of the key reaches the next run.
+   `uninstall` removes it.
+
+A run takes the script and its settings from the clone, and this skill from
+`explore.checkout`'s commit. So the clone stays on the default branch, and
+takes a package upgrade only once that commit has it, such as after a promote.
 
 Each run works in a fresh worktree of `explore.checkout`, with the backlog's
 memory written to `.explore/memory-snapshot.md` first, and with prompts off, so
@@ -111,10 +115,10 @@ for eight weeks.
    since the browser saves what it sees there. Where the harness can, start a
    fresh-context agent with the brief and what step 1 took, so the walk
    carries none of the caller's assumptions; otherwise follow the brief
-   yourself. In a scheduled run, tell the walk to observe through the browser
-   and read-only requests, and to write and run no probe or other command,
-   since with prompts off a command the run's tools do not allow is denied, and
-   a denial fails the run. Sign in only as the project's test
+   yourself. In a scheduled run, tell the walk to observe only through the
+   browser, never the shell or a fetch tool, and to write and run no probe or
+   other command, since with prompts off a command the run's tools do not allow
+   is denied, and a denial fails the run. Sign in only as the project's test
    accounts, through its sign-in command, `delivery.json`'s `accounts.signIn`
    or one given; their store is `delivery.json`'s `accounts.store`, else
    `.config/appspin/accounts.json` where `delivery.json` exists, else

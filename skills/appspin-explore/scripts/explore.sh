@@ -148,19 +148,18 @@ uninstall() {
 
 # Every way a finished run can still have failed, one line each; nothing printed means it passed.
 failures() {
-  local log=$1 report=$2 first
+  local log=$1 report=$2
   jq -r 'select(.type == "system" and .subtype == "init") | .mcp_servers[] | select(.status != "connected") | "server \(.name) is \(.status)"' "$log"
   grep -q '"type":"system".*"subtype":"init"' "$log" || echo "no init line"
   grep -q '"type":"result"' "$log" || echo "no result line"
-  jq -r 'select(.type == "result") | .result // "" | match("(?mi)^[ \t*_`#]*incomplete:[^\n]*") | "run says \(.string)"' "$log"
+  jq -r 'select(.type == "result") | .result // "" | match("(?mi)^[ \t>#*_`-]*incomplete[*_`]*:[^\n]*") | "run says \(.string)"' "$log"
   jq -r 'select(.type == "result") |
     (select(.subtype != "success" or .is_error) | "result is \(.subtype)\(if .is_error then ", an error" else "" end)"),
     (.permission_denials[]? | "permission denied: \(.tool_name)")' "$log"
-  if [ ! -s "$report" ]; then
-    echo "no new report"
+  if [ -s "$report" ]; then
+    awk 'NF { if (tolower($0) ~ /^[ \t>#*_`-]*blocked[*_`]*:/) print "report says " $0; exit }' "$report"
   else
-    first=$(awk 'NF { print; exit }' "$report" | sed 's/^[#*_ ]*//')
-    case $first in Blocked:*) echo "report says $first" ;; esac
+    echo "no new report"
   fi
 }
 
@@ -175,7 +174,7 @@ $(tail -20 "$out/stderr.txt" 2> /dev/null)
 }
 
 run() {
-  local ref sha store account signin last pid watchdog status=0 problems nl=$'\n'
+  local ref fetch sha store account signin last pid watchdog status=0 problems nl=$'\n'
   local allowed=('Skill(appspin-explore)' 'Write(.explore/**)' 'Edit(.explore/**)' 'Grep(./**)' 'Glob(./**)'
     'Bash(gh issue view:*)') denied=(AskUserQuestion) servers s
   [ -n "$ORIGIN" ] || die "no environment '$ENV' in delivery.json" 2
@@ -200,8 +199,10 @@ run() {
   # The run may rewrite the explore log item and no other.
   log=$(gh issue list --state open --search '"explore log" in:title' --json number,title -q '.[] | select(.title == "explore log") | .number' | head -1) || die "fetching the run's memory failed; nothing explored"
   [ -z "$log" ] || allowed+=("Bash(gh issue edit $log --body-file .explore/log-new.md)")
-  git fetch --quiet --tags origin 2>> "$out/stderr.txt" || fail "git fetch failed; nothing explored"
   ref=$CHECKOUT
+  fetch=(--tags origin)
+  case $ref in */\*) fetch=(--prune origin "+refs/tags/${ref%/\*}/*:refs/tags/${ref%/\*}/*") ;; esac
+  git fetch --quiet "${fetch[@]}" 2>> "$out/stderr.txt" || fail "git fetch failed; nothing explored"
   # A checkout ending in /* is the last tag under that prefix by name; deploy tags carry their UTC time.
   case $ref in */\*) ref=$(git for-each-ref --sort=-refname --count=1 --format='%(refname)' "refs/tags/${ref%/\*}") ;; esac
   [ -n "$ref" ] || fail "no tag matches explore.checkout '$CHECKOUT'; nothing explored"
@@ -211,7 +212,7 @@ run() {
   mkdir -p .explore
   echo '*' > .explore/.gitignore
 
-  [ ! -f package.json ] || npm ci --silent --no-audit --no-fund || fail "npm ci failed; nothing explored"
+  [ ! -f package.json ] || npm ci --loglevel=error --no-audit --no-fund > /dev/null 2>> "$out/stderr.txt" || fail "npm ci failed; nothing explored"
   account=$(key .explore.account)
   if [ -n "$account" ]; then
     store=$(key .accounts.store)
@@ -255,7 +256,7 @@ run() {
   } > .explore/memory-snapshot.md || fail "fetching the run's memory failed; nothing explored"
 
   set +e
-  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then rewrite it with \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe through the browser and read-only requests, never the shell. A run that could not finish ends with \`incomplete: <reason>\`. $(key .explore.prompt)" \
+  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then rewrite it with \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe only through the browser, never the shell or a fetch tool. A run that could not finish ends with \`incomplete: <reason>\`. $(key .explore.prompt)" \
     --setting-sources project --permission-prompts none --no-session-persistence \
     --mcp-config .explore/mcp.json --strict-mcp-config --allowedTools "${allowed[@]}" --disallowedTools "${denied[@]}" \
     --output-format stream-json --verbose > "$out/run.jsonl" 2> "$out/stderr.txt" &
