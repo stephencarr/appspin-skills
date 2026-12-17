@@ -64,15 +64,28 @@ submit`, which keeps the job alive and reruns it. The script:
 - writes `.explore/.gitignore` when there is none, then, for signed-in pages,
   runs the project's sign-in, since a saved session expires, and stops on its
   failure;
+- where the memory is a backlog, writes its three records to `.explore/memory-snapshot.md`,
+  in `memory.md`'s three sections, finds the open `explore log` item's number,
+  and stops when the fetch fails;
 - runs `claude -p` with `--permission-prompts none`, so a prompt is denied
   rather than waited on, `--disallowedTools AskUserQuestion`, since no one
   answers, `--no-session-persistence`, the browser's servers from a config file
   of the project's own, passed with `--mcp-config` and `--strict-mcp-config`,
   never `.mcp.json`, which loads them into every session, and `--allowedTools`
   with `mcp__<server>` for each server the config names, `Skill(appspin-explore)`,
-  `Write(.explore/**)`, and `Edit(.explore/**)`. Allowed tools add to the
-  settings' and are no sandbox: read-only shell commands such as `curl` run
-  unasked, so the run's credentials are its limit;
+  `Write(.explore/**)`, `Edit(.explore/**)`, `Grep`, `Glob`, and the backlog
+  commands that read and rewrite the `explore log` item, such as
+  `Bash(gh issue view:*)` and `Bash(gh issue edit <its number> --body-file:*)`,
+  since with prompts off any other command is denied. Allowed tools
+  add to the settings' and are no sandbox: read-only shell commands such as
+  `curl` run unasked, so the run's credentials are its limit. Its prompt tells
+  the run to search files with Grep and Glob and read them with Read, since with
+  prompts off a shell command that reads is denied for a variable, a `$(…)`, or
+  a `$` in a `sed` address. Where there is a snapshot, it also tells the run to
+  read its memory there with Read, not from the backlog, and gives the
+  `explore log` item's number, so step 4 re-reads that item with a plain
+  command and rewrites it from a file in `.explore/` with `--body-file`, never
+  the snapshot;
 - fails visibly, since a failed run still reports success: on a non-zero exit,
   no `init` or result line in the run's `--output-format stream-json --verbose`
   output, a server not `connected` in the `init` line's `mcp_servers`, a result
@@ -93,7 +106,8 @@ submit`, which keeps the job alive and reruns it. The script:
    passes the last report in or relies on its memory, which only a backlog keeps
    across checkouts), the change in hand, what the operator says, and the run's
    memory. The memory is in one place: the backlog the caller names, else
-   `delivery.json`'s `roles.backlog`, read with the backlog's own tool;
+   `delivery.json`'s `roles.backlog`, read with the backlog's own tool, or, in
+   a scheduled run whose prompt names it, from the snapshot its script wrote;
    otherwise `.explore/memory.md`, which git ignores. The memory is
    three records: the non-problems, each with a `Key:` line and a `Re-check:`
    line at the top of its body; the open findings, each with
@@ -124,7 +138,8 @@ submit`, which keeps the job alive and reruns it. The script:
    the report from what it returned. A project that runs a formatter lists
    `.explore/` in its root `.gitignore` too, since formatters read only that
    one. Then the caller, never the explorer, rewrites the log where step 1 found
-   the memory: the `explore log` item with the backlog's own tool, or
+   the memory: the `explore log` item with the backlog's own tool, never a
+   snapshot of it, or
    `memory.md`'s `# Log`, creating the file when there is none. Read it again,
    so a run that ended meanwhile keeps its block; put this run's block first, in
    the shape below; keep at most 30 blocks, dropping the oldest while the host
