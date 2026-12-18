@@ -52,7 +52,9 @@ local_time() {
 }
 
 install() {
-  local t at
+  local t at node
+  # A version manager such as nvm keeps Node in a folder of its own; pwd -P follows fnm's per-shell link.
+  PATH=$DIRS command -v node > /dev/null || { node=$(command -v node) && DIRS=$DIRS:$(cd "$(dirname "$node")" && pwd -P); }
   for t in claude node npm npx git gh jq curl; do
     PATH=$DIRS command -v "$t" > /dev/null || die "$t is not on the timer's PATH, $DIRS; nothing installed"
   done

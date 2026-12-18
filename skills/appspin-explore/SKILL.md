@@ -63,8 +63,9 @@ this skill's `scripts/explore.sh`, never a timer or script of your own:
 2. Run `bash <this skill>/scripts/explore.sh install` from the clone the runs
    should use. Expected: the timer, its time in UTC and local time, and a note
    if the machine runs it only while the operator is logged in. The timer is a
-   copy: after a change to `explore.time` or `explore.limit`, run `install`
-   again, which replaces it; the rest of the key reaches the next run.
+   copy: after a change to `explore.time`, `explore.limit`, or the Node version
+   the runs should use, run `install` again, which replaces it; the rest of the
+   key reaches the next run.
    `uninstall` removes it.
 
 A run takes the script and its settings from the clone, and this skill from
