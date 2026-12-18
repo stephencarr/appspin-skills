@@ -53,7 +53,7 @@ local_time() {
 
 install() {
   local t at
-  for t in claude node npm npx git gh jq; do
+  for t in claude node npm npx git gh jq curl; do
     PATH=$DIRS command -v "$t" > /dev/null || die "$t is not on the timer's PATH, $DIRS; nothing installed"
   done
   [ -n "$ORIGIN" ] || die "no environment '$ENV' in delivery.json; nothing installed" 2
@@ -173,8 +173,39 @@ $(tail -20 "$out/stderr.txt" 2> /dev/null)
   die "$1; evidence in $out"
 }
 
+errors() {
+  local token answer account n worker
+  worker=$(key '.environments.production.worker')
+  token=$(cat "$HOME/.appspin/cloudflare-observability" 2> /dev/null) || {
+    echo "no token in ~/.appspin/cloudflare-observability"
+    return 1
+  }
+  cf() {
+    answer=$(printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -sS --max-time 60 -K - "https://api.cloudflare.com/client/v4/$1" 2>&1)
+    jq -e .success <<< "$answer" > /dev/null 2>&1 || {
+      jq -er '.errors[0].message' <<< "$answer" 2> /dev/null || echo "$answer" | head -c 300
+      return 1
+    }
+  }
+  cf accounts || return 1
+  n=$(jq '.result | length' <<< "$answer")
+  [ "$n" = 1 ] || {
+    echo "the token reaches $n accounts, not one"
+    return 1
+  }
+  account=$(jq -r '.result[0].id' <<< "$answer")
+  cf "accounts/$account/workers/observability/issues?service=$worker&orderBy=lastObserved&order=desc&perPage=100" || return 1
+  # The API's times are numbers in a unit its docs do not state; anything else fails the read.
+  jq --argjson s "$1" '
+    def ms: (. // 0 | tonumber) as $t | if $t < 1e11 then $t * 1000 else $t end;
+    {cut: ((.result_info.total_count // 0) > (.result | length) and (.result[-1].lastObserved | ms) > $s),
+     errors: [.result[] | select((.lastObserved | ms) > $s)
+       | if (.firstObserved | ms) > $s then .kind = "new" elif .status == "active" and (.statusUpdated | ms) > $s then .kind = "returned" else empty end
+       | {title, count, kind}]}' <<< "$answer" 2>&1 > .explore/production-errors.json
+}
+
 run() {
-  local ref fetch sha store account signin last pid watchdog status=0 problems nl=$'\n'
+  local ref fetch sha store account signin last pid watchdog status=0 problems nl=$'\n' since now='' found='' reason
   local allowed=('Skill(appspin-explore)' 'Write(.explore/**)' 'Edit(.explore/**)' 'Grep(./**)' 'Glob(./**)'
     'Bash(gh issue view:*)') denied=(AskUserQuestion) servers s
   [ -n "$ORIGIN" ] || die "no environment '$ENV' in delivery.json" 2
@@ -254,9 +285,22 @@ run() {
       && echo && echo '# Non-problems' \
       && gh issue list --state closed --limit 200 --search 'reason:"not planned"' --json number,title,body -q '.[] | select(.body | test("(?m)^Key:")) | "\n## #\(.number) \(.title)\n\n\(.body)"'
   } > .explore/memory-snapshot.md || fail "fetching the run's memory failed; nothing explored"
+  if [ "$(key .roles.deploy)" = cloudflare ]; then
+    since=$(cat "$ROOT/.explore/errors-since" 2> /dev/null) || true
+    case $since in '' | *[!0-9]*) since=$(($(date +%s) - 86400))000 ;; esac
+    now=$(date +%s)000
+    if reason=$(errors "$since"); then
+      # A cut list leaves the time, so the next run looks again at what this one could not read.
+      ! jq -e .cut .explore/production-errors.json > /dev/null || now=
+      found=" Production's errors new or returned since the last passed run are the \`errors\` in .explore/production-errors.json; when its \`cut\` is true, say that more may not have been read; their page is https://dash.cloudflare.com/?to=/:account/workers/services/view/$(key .environments.production.worker)/production/issues."
+    else
+      now=
+      found=" Production's errors could not be read: $reason."
+    fi
+  fi
 
   set +e
-  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then rewrite it with \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe only through the browser, never the shell or a fetch tool. A run that could not finish ends with \`incomplete: <reason>\`. $(key .explore.prompt)" \
+  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then rewrite it with \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe only through the browser, never the shell or a fetch tool. A run that could not finish ends with \`incomplete: <reason>\`.${found} $(key .explore.prompt)" \
     --setting-sources project --permission-prompts none --no-session-persistence \
     --mcp-config .explore/mcp.json --strict-mcp-config --allowedTools "${allowed[@]}" --disallowedTools "${denied[@]}" \
     --output-format stream-json --verbose > "$out/run.jsonl" 2> "$out/stderr.txt" &
@@ -281,6 +325,7 @@ run() {
     problems="claude exited $status${problems:+$nl$problems}"
   fi
   [ -z "$problems" ] || fail "run against $ORIGIN failed:$nl$problems"
+  [ -z "$now" ] || echo "$now" > "$ROOT/.explore/errors-since"
   echo "explore: run against $ORIGIN passed; report in $out/report.md"
 }
 

@@ -219,6 +219,41 @@ clean tree, untracked files included, otherwise in a temporary detached worktree
 of it, removed afterwards. Going back to an older commit restores that commit's
 settings too, since a candidate is the build and its settings.
 
+## Production's errors
+
+Scheduled explore runs list production's errors from Workers Issues, which
+adopt turns on. Workers Issues, free while it is in beta, groups a worker's
+uncaught exceptions, failed invocations, 5xx responses, and `console.error`
+lines into issues. Adopt sets
+`"observability": { "issues": { "enabled": true } }` at the top level of the
+`wrangler.jsonc` file, beside the keys already there, so staging's
+`env.staging` block inherits it. It also raises an App's own wrangler to
+4.134.0 or later, which the key needs. Promote applies it, as
+[The settings promote applies](#the-settings-promote-applies) says, and going
+back to a commit without it turns Issues off.
+
+A scheduled explore run reads the 100 issues the production worker showed most
+recently, from this endpoint:
+
+```
+GET /accounts/<account>/workers/observability/issues?service=<worker>&orderBy=lastObserved&order=desc&perPage=100
+```
+
+Of those, the run keeps the new ones, first seen after the last passed run that
+read them, and the returned ones, active again since then. That run's time is
+in the `.explore/errors-since` file; a first run looks back a day. When the
+worker has more issues and all 100 were seen after that time, the report says
+more may not have been read. The time then stays, so the next run looks again.
+The report links the worker's Issues page, because the API gives no link per
+issue.
+
+The run reads the operator's read-only token from the
+`~/.appspin/cloudflare-observability` file, made as the how-to guides'
+[Set up Cloudflare](../how-to.md#set-up-cloudflare) says. It refuses a token
+that reaches more than one account, so a machine's runs read one account's
+errors. When it cannot read them, such as without the token, the run still
+explores, and its report says why.
+
 ## The human steps
 
 They are in the how-to guides' [Set up

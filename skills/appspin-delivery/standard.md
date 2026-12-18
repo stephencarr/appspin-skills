@@ -449,7 +449,10 @@ untested, when it matters most.
 Monitor finds what the checks missed and turns it into backlog items for
 [Plan](#plan). It does this with `explore` runs, which you or a schedule start.
 After each run, its block goes into the `explore log` backlog item, as the
-explore skill describes.
+explore skill describes. When the App's host groups production's errors, a
+scheduled run's report also lists those that are new or returned since the last
+run that read them. That needs a read-only token you make once per machine, as
+the [how-to](how-to.md#set-up-cloudflare) says.
 
 An App's production is also watched from outside its host, by the monitor
 [role](#roles-and-adapters). It requests production's health address at least

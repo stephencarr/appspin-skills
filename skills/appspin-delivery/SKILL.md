@@ -96,6 +96,9 @@ run it again here. Each piece's file, and who owns it, is in the reference's
    - for an App on Cloudflare that builds absolute addresses, a proposal to build
      them from `SITE_ORIGIN`, as
      [references/cloudflare.md](references/cloudflare.md) says;
+   - for an App on Cloudflare, Workers Issues on in the worker's config, as
+     [references/cloudflare.md](references/cloudflare.md#productions-errors)
+     says;
    - an open `explore log` item, empty, where the backlog has none;
    - where the project keeps its hooks in husky's `.husky/`,
      `sh .githooks/pre-push "$@" || exit 1` as its pre-push's first command,

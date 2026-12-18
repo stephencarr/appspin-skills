@@ -59,7 +59,9 @@ An App on Cloudflare Workers deploys through two of the package's GitHub
 Actions workflows, with one Cloudflare token kept as a secret of the
 repository. A new App's first merge creates its two workers, `<app>` and
 `<app>-staging`, and any database they bind. You take these steps once per App,
-and the agent does the rest.
+and the agent does the rest. Steps 6 and 7 give scheduled explore runs a second,
+read-only token, once per machine; a machine's runs read one Cloudflare
+account's errors.
 
 1. If you have no Cloudflare account, create one. Expected: you can sign in to
    the Cloudflare dashboard.
@@ -82,6 +84,25 @@ and the agent does the rest.
    `staging` and `production` environments, under **Settings**,
    **Environments**, never as a repository secret, which both environments'
    jobs read. Expected: each environment lists them.
+6. If you want scheduled explore runs to list production's errors, and the
+   machine that runs them has no `~/.appspin/cloudflare-observability` file
+   yet, make a second token on the **API Tokens** page. Name it something like
+   `appspin explore read-only`, and give it two permissions: Workers
+   Observability and Account Settings, each to read. Under **Account
+   Resources**, pick only the App's account: the runs refuse a token that
+   reaches several. The token reads errors and finds the account, and cannot
+   deploy. Expected: Cloudflare shows the token once.
+7. In a terminal of your own, not the agent's, on the machine that runs the
+   scheduled explore runs, run the command below. Then paste the token and
+   press Enter; nothing echoes. The command keeps the token out of the agent's
+   chat, in a file only you can read.
+
+   ```sh
+   mkdir -p ~/.appspin && install -m 600 /dev/null ~/.appspin/cloudflare-observability && read -rs t && [ -n "$t" ] && printf '%s\n' "$t" > ~/.appspin/cloudflare-observability && unset t
+   ```
+
+   Expected: `ls -l ~/.appspin/cloudflare-observability` shows `-rw-------`
+   and a size other than 0.
 
 ## Migrate a database
 
