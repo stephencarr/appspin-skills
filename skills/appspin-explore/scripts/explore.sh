@@ -54,7 +54,7 @@ local_time() {
 install() {
   local t at node
   # A version manager such as nvm keeps Node in a folder of its own; pwd -P follows fnm's per-shell link.
-  PATH=$DIRS command -v node > /dev/null || { node=$(command -v node) && DIRS=$DIRS:$(cd "$(dirname "$node")" && pwd -P); }
+  if ! PATH=$DIRS command -v node > /dev/null && node=$(command -v node); then DIRS=$DIRS:$(cd "$(dirname "$node")" && pwd -P); fi
   for t in claude node npm npx git gh jq curl; do
     PATH=$DIRS command -v "$t" > /dev/null || die "$t is not on the timer's PATH, $DIRS; nothing installed"
   done
@@ -197,12 +197,10 @@ errors() {
   }
   account=$(jq -r '.result[0].id' <<< "$answer")
   cf "accounts/$account/workers/observability/issues?service=$worker&orderBy=lastObserved&order=desc&perPage=100" || return 1
-  # The API's times are numbers in a unit its docs do not state; anything else fails the read.
   jq --argjson s "$1" '
-    def ms: (. // 0 | tonumber) as $t | if $t < 1e11 then $t * 1000 else $t end;
-    {cut: ((.result_info.total_count // 0) > (.result | length) and (.result[-1].lastObserved | ms) > $s),
-     errors: [.result[] | select((.lastObserved | ms) > $s)
-       | if (.firstObserved | ms) > $s then .kind = "new" elif .status == "active" and (.statusUpdated | ms) > $s then .kind = "returned" else empty end
+    {cut: ((.result | length) == 100 and (.result[-1].lastObserved // 0 | tonumber) > $s),
+     errors: [.result[] | select((.lastObserved // 0 | tonumber) > $s)
+       | if (.firstObserved // 0 | tonumber) > $s then .kind = "new" elif .status == "active" and (.statusUpdated // 0 | tonumber) > $s then .kind = "returned" else empty end
        | {title, count, kind}]}' <<< "$answer" 2>&1 > .explore/production-errors.json
 }
 
@@ -287,13 +285,11 @@ run() {
       && echo && echo '# Non-problems' \
       && gh issue list --state closed --limit 200 --search 'reason:"not planned"' --json number,title,body -q '.[] | select(.body | test("(?m)^Key:")) | "\n## #\(.number) \(.title)\n\n\(.body)"'
   } > .explore/memory-snapshot.md || fail "fetching the run's memory failed; nothing explored"
-  if [ "$(key .roles.deploy)" = cloudflare ]; then
+  if [ "$(key .roles.deploy)" = cloudflare ] && [ "$ENV" = production ]; then
     since=$(cat "$ROOT/.explore/errors-since" 2> /dev/null) || true
     case $since in '' | *[!0-9]*) since=$(($(date +%s) - 86400))000 ;; esac
     now=$(date +%s)000
     if reason=$(errors "$since"); then
-      # A cut list leaves the time, so the next run looks again at what this one could not read.
-      ! jq -e .cut .explore/production-errors.json > /dev/null || now=
       found=" Production's errors new or returned since the last passed run are the \`errors\` in .explore/production-errors.json; when its \`cut\` is true, say that more may not have been read; their page is https://dash.cloudflare.com/?to=/:account/workers/services/view/$(key .environments.production.worker)/production/issues."
     else
       now=

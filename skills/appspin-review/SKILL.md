@@ -84,8 +84,6 @@ a review that runs on its own records it `operator not asked`, leaves the change
 as pushed, and files nothing, whatever the change breaks. In such a review, any
 other finding on a file of either kind is recorded and left the same way.
 
-<!-- findings: begin -->
-
 Each finding takes the first outcome below that applies, and the pull
 request's **Review** section says which, with its reason:
 
@@ -110,7 +108,6 @@ request's **Review** section says which, with its reason:
 
 No finding is left without an outcome, and the operator can overturn any of
 them.
-<!-- findings: end -->
 
 Push the fixes. A finding you drop a second time goes in the draft body's Design
 under **Settled**, with its reason. Offer the operator a backlog item for it,

@@ -83,9 +83,9 @@ exit code and on each failure the script checks, and says so on the
 `explore log` item. Its evidence, the report included, is kept in `.explore/`
 for eight weeks.
 
-Where the deploy role's reference says the host groups production's errors,
-and the operator keeps the read-only token it names, the script also writes
-the errors new or returned since the last passed run to
+Where the deploy platform groups production's errors, as its reference says,
+and the operator keeps the read-only token the reference names, a run on production also
+writes the errors new or returned since the last passed run to
 `.explore/production-errors.json`, or tells the run why it could not. The run
 lists each, or the reason, in its report and its log block, beside its own
 findings: the operator decides which become items.

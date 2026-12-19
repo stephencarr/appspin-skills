@@ -218,23 +218,26 @@ settings too, since a candidate is the build and its settings.
 
 ## Production's errors
 
-Scheduled explore runs list production's errors from Workers Issues, which
-adopt turns on. Workers Issues, free while it is in beta, groups a worker's
-uncaught exceptions, failed invocations, 5xx responses, and `console.error`
-lines into issues. Adopt sets
-`"observability": { "issues": { "enabled": true } }` at the top level of the
-`wrangler.jsonc` file, beside the keys already there, so staging's
-`env.staging` block inherits it. It also raises an App's own wrangler to
-4.134.0 or later, which the key needs. Promote applies it, as
+Scheduled explore runs on production list its errors from Workers Issues.
+Workers Issues, free while it is in beta, groups a worker's uncaught exceptions,
+failed invocations, 5xx responses, and `console.error` lines into issues.
+
+Adopt sets `"observability": { "issues": { "enabled": true } }` at the top
+level of the `wrangler.jsonc` file. In an `observability` block already there,
+it sets `issues.enabled` to `true` and keeps the block's other keys. Staging's `env.staging` block inherits
+the setting; where `env.staging` has an `observability` block of its own, adopt
+sets `issues.enabled` there too. Adopt also raises an App's own wrangler to
+4.134.0 or later, which the `issues` key needs. Promote applies the setting, as
 [The settings promote applies](#the-settings-promote-applies) says, and going
 back to a commit without it turns Issues off.
 
-A scheduled explore run lists the issues first seen since the last passed run
-that read them, and those active again since then. That run's time is in the
+A scheduled run lists the issues first seen since the last passed run that read
+them, and those active again since then. That run's time is in the
 `.explore/errors-since` file; a first run looks back a day. A run reads the 100
-most recent issues; when all 100 were seen since that run and the worker has
-more, the report says more may not have been read, and the next run looks again. The report links the
-worker's Issues page, because the API gives no link per issue.
+issues last seen most recently. When all 100 were last seen since the last
+passed run, the report says more may not have been read; a later run lists the
+rest only if they are resolved and come back. The report links the worker's Issues
+page, because the API gives no link per issue.
 
 The run reads the operator's read-only token from the
 `~/.appspin/cloudflare-observability` file, made as the how-to guides'

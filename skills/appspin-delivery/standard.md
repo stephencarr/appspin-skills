@@ -43,7 +43,8 @@ The package's scripts reach the repository host and the deploy platform through
 an adapter, a small command that reports what a tool says and decides nothing.
 The contract does not bend to fit a tool: one that cannot meet it leaves the
 role unfilled. Agents reach the backlog with the backlog's own tool, such as
-`gh` for GitHub Issues.
+`gh` for GitHub Issues. The scripts support only GitHub as the repository host,
+the backlog, and continuous integration (CI).
 
 The agent's harness, the tool the agent runs in, must read the project's
 instructions and ask before a dangerous action runs, as Claude Code's own
@@ -102,40 +103,30 @@ or skill, that says the rest.
 11. Every merge builds, from the merged commit, never on a developer's machine.
     [Build](#build)
 12. The `smoke` command never writes; the `e2e` command and an `explore` run
-    write only as a test does, and delete every write on production data.
-    [Test](#test)
+    write only as a test does. [Test](#test)
 13. A failed check is rerun only after you record its cause, never in the hope
     that it passes. [Test](#test)
 14. Promote moves production only to a build of `main` whose required
-    continuous integration (CI) checks passed, and runs `smoke` on the candidate
-    before the move and on production after. [Deploy](#deploy)
-15. Going back is a promote of an older commit for an App, and a revert on
-    `main` released as the next version for a Software Package; there is no
-    rollback command. Going back never undoes a database migration, so a
-    migration only adds. A removal, or a constraint the live build's writes
-    could break, comes in a later item, once production runs the code change
-    that stops needing it; once it runs, do not go back past that release.
+    CI checks passed or, for an App, to one a deploy tag records.
+    [Deploy](#deploy)
+15. Going back is a promote of an older commit for an App, and a revert for a
+    Software Package, never a rollback command. It never undoes a database
+    migration, so a migration only adds. A removal, or a constraint the live
+    build's writes could break, comes in a later item, once production's code
+    no longer uses what it removes or writes what it refuses. After that
+    migration runs, you never go back past that code's release.
     [Operate](#operate), [Database migrations](#database-migrations)
-16. An `explore` run is never a gate, writes to the product only as a test may,
-    and leaves its records and report in the `.explore/` folder and its block in
-    the `explore log` backlog item; you decide which findings become backlog
-    items. [Monitor](#monitor)
+16. An `explore` run is never a gate; you decide which of its findings become
+    backlog items. [Monitor](#monitor)
 17. Enforcement code has no tests; a defect in it is fixed in the rule it
-    enforces. [Questions](#questions)
+    enforces. [Build](#build)
 18. The agent's harness asks before a dangerous action runs.
     [Roles and adapters](#roles-and-adapters)
 19. Nobody edits the package's pieces, and adopt never writes the project's own
     files, except the few the delivery skill names. [Adopt](#adopt)
-20. A Software Package that publishes skills follows the
-    [Agent Skills specification](https://agentskills.io/specification), and
-    review checks each changed skill against it.
-    [The review brief](../appspin-review/references/brief.md)
-21. Nothing in a repository reveals the private details of another project, a
+20. Nothing in a repository reveals the private details of another project, a
     customer, or a person, and examples use invented names.
     [The review brief](../appspin-review/references/brief.md)
-22. A document is written for its reader. An item is for the agent that builds
-    it and approved by you, and a pull request is for you, before it merges on your word. A
-    README is for the person who reads it later. [Plan](#plan), [Code](#code)
 
 You are free to do anything these do not forbid. When a rule gets in the way of
 a reasonable practice, the rule is too narrow. Then propose a change to the rule
@@ -190,19 +181,18 @@ unlike its development server, the copy is a build of the working tree, run on
 the platform's local runner. A change can pass on that server and break once
 deployed.
 
-A pull request is the agent's report to you, before it merges on your word. The agent
-drafts its description from its
+A pull request is the agent's report to you, before it merges on your word. The
+agent drafts its description from its
 [template](assets/templates/pull-request.md). Its **Design** section says what
 changes and why, and its **Seen** section says what was run or looked at and
 what it showed, with any failure the change did not cause.
 
-When [review](#review) starts on the branch, or on each item of a batch branch
-as it is built, the agent deletes the tests, designs, and plans it wrote; a
-batch item's deletion waits for the branch's push. It keeps a test that an
-acceptance criterion asks it to keep, as [Questions](#questions) explains. A
-project keeps any of them with a line of its own in the `AGENTS.md` file. Once
-every item is done, the agent pushes the branch, and the push hook runs
-`verify`. The loop ends when you say "approved" at the end of review.
+Once every item is done, [review](#review) starts. The agent first deletes the
+tests, designs, and plans it wrote, except those an acceptance criterion or a
+line in the project's `AGENTS.md` file keeps, so they do not pile up. A
+criterion keeps a test only for an answer that could be wrong without anyone
+noticing. Then the agent pushes the branch, and the push hook runs `verify`. The
+loop ends when you say "approved" at the end of review.
 
 ## Review
 
@@ -211,51 +201,22 @@ Review is a [role](#roles-and-adapters), and the default tool is the
 the pull request opens; on a batch branch, each item is also reviewed as it is
 built, unless the project says otherwise.
 
-Five rules hold whatever tool fills the role:
+Four rules hold whatever tool fills the role:
 
 - A reviewer in a fresh context reads the branch, not the agent that wrote it.
   Where the harness cannot start one, the agent that wrote the branch reviews
   it, and the pull request's **Review** section says so. You weigh that review
   as weaker than a fresh one. The agent that wrote the branch never decides
   when review ends.
-- What becomes of each finding:
-
-  <!-- findings: begin -->
-
-  Each finding takes the first outcome below that applies, and the pull
-  request's **Review** section says which, with its reason:
-
-  1. **Dropped** when the finding is wrong, a matter of taste, a rare case that
-     does no harm, already decided, or ruled out by an item's **Out of scope**.
-  2. **The operator's call**, fixed, filed, or dropped, when the fix needs that
-     call: a choice between approaches, or a fix that adds behaviour no item
-     asks for. When the operator is in the session, the agent asks them and
-     records `on the operator's call`. When the review runs on its own, the
-     agent records `operator not asked`. In such a review, where the change
-     fails an acceptance criterion, breaks what worked, loses data, or opens a
-     security hole, the agent also makes the smallest fix that ends that failure
-     and records what it fixed. Where no fix ends the failure, the agent leaves the
-     finding for the operator. It files the rest.
-  3. **Fixed** on the branch when the change fails an acceptance criterion,
-     breaks what worked, loses data, opens a security hole, or adds what the
-     branch's items do not need.
-  4. **Filed as #n** when its fix reaches beyond what the branch changes and the
-     branch's items do not need that fix.
-  5. **Fixed** otherwise, the agent working out the fix and making any obvious
-     call itself.
-
-  No finding is left without an outcome, and the operator can overturn any of
-  them.
-  <!-- findings: end -->
-
+- Each finding gets one recorded outcome, under the review skill's
+  [finding rule](../appspin-review/SKILL.md#1-the-ai-reviews-the-branch),
+  which says which findings are your call. A change to what the checks run,
+  and a migration that removes or edits, are always yours.
 - You judge what a reviewer cannot: the intent, the approach, the wording, an
   App's screens, and the **Upgrade** line. Your "approved" names the branch's
   top commit, and a commit after it reopens review.
 - When the approach is wrong, not only the code, the change goes back to the
   backlog or to planning. Revising the code cannot fix it.
-- On a team, whoever leads it reviews each contributor's branch as its operator,
-  and each branch gets its own pull request. A second person, where there is
-  one, approves on the pull request before it merges.
 
 A decision that shapes how the system is built, is costly to reverse, and
 outlives its change gets an ADR in `docs/decisions/`, from its
@@ -271,6 +232,10 @@ only when it passes. And it runs on `main` after the merge.
 
 CI only calls the task runner, the tool that runs the project's commands. Each
 check's logic lives in a script, so you can run any check on your own machine.
+Those scripts, promote, adopt, and the installer are enforcement code, the code
+that holds the rules. Every project runs them on each change, release, install,
+or update, so a defect shows in use. It is fixed in the rule it enforces, not
+guarded by a test.
 
 A merge commit makes every change on `main` one merge you can find, read, or
 revert. Each merge leaves `main` ready to release, its documentation included.
@@ -370,9 +335,8 @@ when you decide to release.
 
 Promote checks the commit before it moves anything. It refuses a commit that is
 not on the `origin/main` branch, or whose required checks have not all passed in
-CI. A check still pending or running, skipped, or missing has not passed. A
-check that was rerun counts at its latest attempt, and each run that reports a
-required check must pass. The required checks are:
+CI, as the reference's [manifest](reference.md#the-manifest) details. The required
+checks are:
 
 - `verify`;
 - each check the `delivery.json` file's `ci.required` key lists;
@@ -380,9 +344,9 @@ required check must pass. The required checks are:
 
 No other check counts, so `ci.required` lists each further check that must block
 a release. Promote gets each of these facts from an adapter but makes every
-decision itself, so no tool can tell it that a commit may ship. For an App, a
-commit a deploy tag records skips these checks: it passed the ones that existed
-when it went live, and one added or renamed since never blocks going back to it.
+decision itself, so no tool can tell it that a commit may ship. For an App,
+promoting a commit a deploy tag records skips these checks, since that commit
+passed the ones that existed when it went live.
 
 Promote then runs an App's database migrations on production, if the App has
 any, as [Database migrations](#database-migrations) says. It runs `smoke` on
@@ -432,7 +396,8 @@ too, and any migration that ran stays applied.
 Going back never undoes a migration. Restoring production's database is the last
 resort, for damaged data, since a restore loses every write made after its
 restore point, so know how you would restore before you migrate. The
-[how-to](how-to.md#fix-a-migration) says how to restore on D1 and Supabase.
+[how-to](how-to.md#fix-a-migration) says how for each database the package
+supports.
 
 ## Operate
 
@@ -449,10 +414,11 @@ untested, when it matters most.
 Monitor finds what the checks missed and turns it into backlog items for
 [Plan](#plan). It does this with `explore` runs, which you or a schedule start.
 After each run, its block goes into the `explore log` backlog item, as the
-explore skill describes. When the App's host groups production's errors, a
-scheduled run's report also lists those that are new or returned since the last
-run that read them. On Cloudflare, that needs a read-only token you make once
-per machine, as the [how-to](how-to.md#set-up-cloudflare) says. An error users hit between runs
+explore skill describes. When the deploy platform groups production's errors,
+a scheduled run on production also lists in its report those that are new or
+returned since the last run that read them. Where the deploy platform's
+reference, such as [Cloudflare's](references/cloudflare.md#productions-errors), asks for
+a read-only token, you make it once per machine. An error users hit between runs
 waits for the next report.
 
 An App's production is also watched from outside its host, by the monitor
@@ -495,45 +461,14 @@ update.
 The project's own lines in `AGENTS.md` hold only what the code and docs cannot
 say, because agents read them at the start of every task.
 
-## Questions
-
-**Why does the agent delete the tests it wrote?**
-
-Agents test constantly while they work, and that stays. What goes is the pile
-of tests an agent would otherwise add with every change, which grows until
-nobody reads it. An item keeps a test only for an answer that could be wrong
-without anyone noticing.
-
-**Why do machines run the checks, and people make the judgments?**
-
-A machine never forgets a check or tires of it. But a check that catches only
-part of a problem makes a reviewer stop looking for the rest. So a machine gets
-only the checks it does better than a person, and the judgments are yours. The
-gates are `verify`, `smoke`, and promote's refusals. None of them
-uses a language model, so each gives the same answer every time. The review and
-explore agents only report what they find, and your "approved" decides.
-
-**Why does enforcement code have no tests?**
-
-Promote, `verify`, `smoke`, adopt, and the installer are enforcement
-code, the code that holds the rules. Every project runs it on each change,
-release, install, or update, so a defect in it shows in use. The fix goes in the
-rule it enforces.
-
 ## Further reading
 
 - [The DevOps lifecycle](https://www.ibm.com/think/topics/devops-lifecycle):
   the eight phases, with Monitor feeding Plan.
 - [Twelve-factor: build, release, run](https://12factor.net/build-release-run):
   the build, release, and run stages that Build, Release, and Deploy follow.
+- [Who needs an architect?](https://martinfowler.com/ieeeSoftware/whoNeedsArchitect.pdf):
+  architecture as the decisions that are hard to change.
 - [Testing in production, the safe
   way](https://copyconstruct.medium.com/testing-in-production-the-safe-way-18ca102d0ef1):
   dedicated test accounts, and cleaning up what a test writes to production.
-- [Who needs an architect?](https://martinfowler.com/ieeeSoftware/whoNeedsArchitect.pdf):
-  architecture as the decisions that are hard to change.
-- [AGENTS.md](https://agents.md/): where a project tells an agent what it
-  needs to know.
-- [Agent Skills: adding skills
-  support](https://agentskills.io/client-implementation/adding-skills-support):
-  the `.agents/skills/` directory, where the package installs its skills for any
-  agent to read.

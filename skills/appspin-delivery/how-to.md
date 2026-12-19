@@ -60,7 +60,7 @@ Actions workflows, with one Cloudflare token kept as a secret of the
 repository. A new App's first merge creates its two workers, `<app>` and
 `<app>-staging`, and any database they bind. You take these steps once per App,
 and the agent does the rest. Steps 6 and 7, once per machine, make a read-only
-token so scheduled explore runs can list production's errors.
+token so scheduled explore runs on production can list its errors.
 
 1. If you have no Cloudflare account, create one. Expected: you can sign in to
    the Cloudflare dashboard.
@@ -83,8 +83,8 @@ token so scheduled explore runs can list production's errors.
    `staging` and `production` environments, under **Settings**,
    **Environments**, never as a repository secret, which both environments'
    jobs read. Expected: each environment lists them.
-6. If you want scheduled explore runs to list production's errors, and the
-   machine that runs them has no `~/.appspin/cloudflare-observability` file
+6. If you want scheduled explore runs on production to list its errors, and
+   the machine that runs them has no `~/.appspin/cloudflare-observability` file
    yet, make a second token on the **API Tokens** page. Name it something like
    `appspin explore read-only`, and give it two permissions: Workers
    Observability and Account Settings, each to read. Under **Account
