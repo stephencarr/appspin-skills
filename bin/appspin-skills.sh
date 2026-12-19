@@ -1,108 +1,285 @@
 #!/usr/bin/env bash
-# Installs or updates appspin-skills here through the skills CLI, then removes a
-# skill the release no longer ships.
-#   npx github:tranman/appspin-skills                      the latest release, the highest vX.Y.Z tag
-#   npx github:tranman/appspin-skills vX.Y.Z               a pinned release
-#   npx github:tranman/appspin-skills acme/demo#<ref>      a branch or full commit of another repository, as smoke does
 set -eu
-# Where adopt's prerequisites are missing, list each and install nothing.
-root=$(git rev-parse --show-toplevel 2> /dev/null) || root=
-need=
-[ -n "$root" ] || need="$need
-  - a git repository: git init -b main"
-[ -n "$root" ] && git -C "$root" rev-parse -q --verify HEAD > /dev/null || need="$need
-  - a first commit of the files to keep, a README.md where the folder is empty: git add <files> && git commit -m 'First commit'"
-command -v gh > /dev/null || need="$need
-  - the GitHub CLI, yours to install: https://cli.github.com"
-if [ -z "$root" ] || ! git -C "$root" remote get-url origin > /dev/null 2>&1; then
-  [ -z "$root" ] || [ "$(git -C "$root" symbolic-ref -q --short HEAD)" = main ] || need="$need
-  - a branch named main, since the repository's first push makes the current branch its default: git switch -c main"
-  gh auth status > /dev/null 2>&1 || need="$need
-  - gh signed in, yours to do in a browser: gh auth login"
-  need="$need
-  - a private GitHub repository as origin: gh repo create <name> --private --source . --push"
-else
-  # 2 is ls-remote's answer for a reachable origin with no main.
-  rc=0
-  GIT_TERMINAL_PROMPT=0 git -C "$root" ls-remote -q --exit-code origin refs/heads/main > /dev/null 2>&1 || rc=$?
-  [ "$rc" != 2 ] || need="$need
-  - main pushed to origin: git push -u origin main"
+
+target=
+plain=
+for arg in "$@"; do
+  case "$arg" in
+    --plain) plain=1 ;;
+    v[0-9]*.[0-9]*.[0-9]* | */*#?*) [ -z "$target" ] && target=$arg || target=invalid ;;
+    *) target=invalid ;;
+  esac
+done
+if [ "$target" = invalid ]; then
+  echo "usage: appspin-skills [vX.Y.Z | <owner>/<repo>#<branch or commit>] [--plain]"
+  exit 2
 fi
-[ -z "$need" ] || {
-  echo "appspin-skills: not installed yet; the first step is to set up this folder with:$need"
-  echo "Next: present this as the first setup step, not as a failure. The person does the steps marked theirs; then show them the rest, with the repository name they choose where a repository is listed and the files a first commit adds where a first commit is, run them after their one \"yes\", and run the installer again."
+
+bold= accent= reset= tick='+' tty=
+if [ -z "$plain" ] && [ -t 0 ] && [ -t 1 ] && [ -t 2 ] && [ "${TERM:-}" != dumb ]; then
+  tty=1 tick=✓
+  if [ -z "${NO_COLOR:-}" ]; then
+    bold=$'\033[1m' accent=$'\033[1;36m' reset=$'\033[0m'
+  fi
+elif [ -z "${APPSPIN_PLAIN:-}" ]; then
+  # SSH can open /dev/tty even with stdin closed. Give plain runs their own session.
+  export APPSPIN_PLAIN=1
+  exec node -e '
+    const child = require("node:child_process").spawn("bash", process.argv.slice(1), {
+      detached: true, stdio: ["ignore", "inherit", "inherit"]
+    })
+    function stop(code, message) {
+      process.kill(-child.pid, "SIGTERM")
+      console.error("\nAppSpin stopped. " + message)
+      process.exit(code)
+    }
+    process.on("SIGINT", () => stop(130, "Cancelled."))
+    process.on("SIGTERM", () => stop(143, "Cancelled."))
+    setInterval(() => console.log("  Working… " + Math.floor(process.uptime()) + "s elapsed"), 15000).unref()
+    setTimeout(() => stop(1, "Timed out. Check network access and run in a terminal for authentication."), 300000).unref()
+    child.on("exit", code => process.exit(code ?? 1))
+  ' "$0" "$@"
+fi
+
+trap 'printf "\nAppSpin stopped. Check git status before retrying.\n"; exit 130' INT
+step() {
+  printf '%s›%s  %s\n' "$accent" "$reset" "$1"
+  SECONDS=0
+}
+spin() {
+  trap 'exit 0' TERM
+  while :; do
+    for frame in ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏; do
+      case $((SECONDS % 9 / 3)) in
+        0) label="Preparing the skills CLI" ;;
+        1) label="Waiting for npm" ;;
+        2) label="Resolving skills@1.7.0" ;;
+      esac
+      printf '\r%s%s%s  %-24s  %ss' "$accent" "$frame" "$reset" "$label" "$SECONDS"
+      sleep 0.1
+    done
+  done
+}
+done_step() {
+  printf '%s%s%s  %s  (%ss)\n' "$accent" "$tick" "$reset" "$1" "$SECONDS"
+}
+fix() {
+  printf '\n%sNext: fix this%s, then run the installer again. %s\n' "$bold" "$reset" "$1"
   exit 1
 }
-cd "$root"
-[ -L .agents/skills ] && [ "$(cd .agents/skills && pwd -P)" = "$root/skills" ] \
-  && {
-    echo "appspin-skills: .agents/skills links to this repository's own skills/; refusing to install over them"
-    exit 1
-  }
-# The CLI replaces a lock it cannot read, and other packages' entries with it.
-[ ! -s skills-lock.json ] || node -e 'const l = JSON.parse(require("fs").readFileSync(process.argv[1])); process.exit(l.version === 1 && l.skills?.constructor === Object ? 0 : 1)' skills-lock.json 2> /dev/null \
-  || {
-    echo "appspin-skills: skills-lock.json is not a version 1 lock; fix it by hand, keeping other packages' entries; nothing was installed"
-    exit 1
-  }
-repo=tranman/appspin-skills src=https://github.com/tranman/appspin-skills
-case "${1:-}" in
-  '')
-    ref=$(git ls-remote --tags --refs "$src" 'v*' | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' \
-      | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
-    [ -n "$ref" ] || {
-      echo "appspin-skills: no release found at $src"
-      exit 1
-    }
-    ref=v$ref
-    ;;
-  v[0-9]*.[0-9]*.[0-9]*) ref=$1 ;;
-  */*#?*) repo=${1%%#*} ref=${1#*#} src=https://github.com/${1%%#*} ;;
-  *)
-    echo "usage: appspin-skills [vX.Y.Z | <owner>/<repo>#<branch or commit>]"
-    exit 2
-    ;;
-esac
-cli=skills@1.7.0
-skills() { DO_NOT_TRACK=1 npx -y "$cli" "$@"; }
 
-echo "appspin-skills $ref into $root"
-out=$(skills add "$repo#$ref" --skill '*' --agent claude-code codex -y 2>&1) \
-  || {
-    printf '%s\n' "$out"
-    echo "appspin-skills: the skills CLI could not install $ref, for the reason above"
-    exit 1
-  }
-# The skills $ref ships, which this installer's own copy may not match.
-tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT
-if ! git -C "$tmp" init -q || ! git -C "$tmp" fetch -q --depth 1 "$src" "$ref" || ! git -C "$tmp" checkout -q FETCH_HEAD; then
-  echo "appspin-skills: could not read $ref's skills"
+root=$(git rev-parse --show-toplevel 2> /dev/null) || root=
+if [ -n "$tty" ]; then
+  installer=$(node -p 'require("fs").realpathSync(process.argv[1])' "$0")
+  node "${installer%/*}/setup.mjs" --banner "${root:-$PWD}"
+else
+  printf 'appspin-skills  %s\n' "${root:-$PWD}"
+fi
+if [ . -ef / ] || [ . -ef "$HOME" ] || [ "$root" -ef / ] || [ "$root" -ef "$HOME" ]; then
+  fix "Open a separate project folder with its own Git repository. Installing at home or / would share skills across projects."
+fi
+
+copies=
+for dir in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}" "$HOME/.agents" "${XDG_CONFIG_HOME:-$HOME/.config}/agents"; do
+  if [ "$root/.agents/skills" -ef "$dir/skills" ] || [ "$root/.claude/skills" -ef "$dir/skills" ]; then
+    fix "The project shares $dir/skills with your account. Use separate project skills folders."
+  fi
+  for path in "$dir"/skills/appspin-*; do
+    [ -d "$path" ] || [ -L "$path" ] || continue
+    copies="$copies
+   $path"
+  done
+done
+if [ -n "$copies" ]; then
+  printf 'User-level skills can override the version pinned by each project.\n%s\n' "$copies"
+  fix "Move these copies out of the user-level skills folders. Agents must ask the person first."
+fi
+
+step "Checking project setup"
+if [ -n "$root" ]; then
+  cd "$root"
+  if [ .agents/skills -ef skills ]; then
+    fix ".agents/skills links to this repository’s own skills/. Choose a different project."
+  fi
+  [ ! -s skills-lock.json ] || node -e 'const l = JSON.parse(require("fs").readFileSync("skills-lock.json")); process.exit(l.version === 1 && l.skills?.constructor === Object ? 0 : 1)' 2> /dev/null \
+    || fix "Repair skills-lock.json as a version 1 lock, keeping other packages’ entries."
+fi
+personal= need= create= empty=
+if [ -z "$root" ]; then
+  need="
+   git init -b main"
+  if node -e 'process.exit(require("fs").readdirSync(".").length ? 1 : 0)'; then
+    empty=1
+    need="$need
+   Create README.md with the project name as its heading.
+   git add README.md
+   git commit -m 'First commit'"
+  fi
+fi
+if [ -z "$empty" ] && ! git rev-parse -q --verify HEAD > /dev/null 2>&1; then
+  need="$need
+   Create README.md if the folder is empty. Review the files with git status.
+   Stage only files you want on GitHub, for example git add -- README.md
+   git diff --cached --stat
+   git commit -m 'First commit'"
+fi
+command -v gh > /dev/null || personal="$personal
+   Install the GitHub CLI from https://cli.github.com"
+if [ -z "$root" ] || ! git remote get-url origin > /dev/null 2>&1; then
+  create=1
+  [ -z "$root" ] || [ "$(git symbolic-ref -q --short HEAD)" = main ] || need="$need
+   git switch -c main"
+  if [ -z "$tty" ] || { [ -n "$root" ] && [ -n "$need" ]; }; then
+    gh auth status > /dev/null 2>&1 || personal="$personal
+   Sign in with gh auth login"
+  fi
+elif ! git rev-parse -q --verify refs/remotes/origin/main > /dev/null; then
+  echo "   Checking for main on origin. Git may ask you to sign in."
+  rc=0
+  git ls-remote -q --exit-code origin refs/heads/main > /dev/null || rc=$?
+  case $rc in
+    0) ;;
+    2) need="$need
+   git push -u origin main" ;;
+    *) fix "Check access to origin. If Git needs you to sign in, run the installer in a terminal." ;;
+  esac
+fi
+
+choice=
+if [ -n "$tty" ] && [ -n "$create" ] && { [ -z "$root" ] || [ -z "$need" ]; }; then
+  choice=$(node "${installer%/*}/setup.mjs" "$root" "$empty" 3>&1 >&2)
+  case "$choice" in
+    exit) exit 0 ;;
+    local:* | clone:*)
+      dest=./${choice#*:}
+      if [[ "$choice" = clone:* ]]; then
+        dest=./${choice##*/}
+        [ -z "$empty" ] || dest=.
+        step "Cloning ${choice#*:} into $dest"
+        gh repo clone "${choice#*:}" "$dest" --no-upstream || fix "Check repository access and the destination folder."
+      fi
+      cd "$dest"
+      git rev-parse --show-toplevel > /dev/null 2>&1 || fix "Open a Git project folder."
+      exec bash "$installer" "$@"
+      ;;
+  esac
+fi
+if [[ "$choice" = create:* ]]; then
+  name=${choice#*:}
+  if [ -n "$empty" ]; then
+    step "Creating the first commit"
+    git init -b main && (
+      set -C
+      printf '# %s\n' "$name" > README.md
+    ) \
+      && git add -- README.md && git commit -m 'First commit' -- README.md \
+      || fix "Check the Git error above and finish the first commit."
+    root=$PWD
+  fi
+  step "Creating $name and pushing main"
+  gh repo create "$name" --private --source . --push \
+    || fix "Check the GitHub error above. If the repository was created, check origin before retrying."
+elif [ -n "$personal$need$create" ]; then
+  printf '\n%sAppSpin is not installed yet%s\n' "$bold" "$reset"
+  [ -z "$personal" ] || printf '\nFor you%s\n' "$personal"
+  if [ -n "$tty" ]; then
+    if [ -n "$personal" ]; then
+      echo "Next: complete the steps above and rerun this installer."
+    else
+      printf '\nIn %s%s\n' "${root:-$PWD}" "$need"
+      echo "Next: finish these Git steps, then rerun this installer."
+      [ -z "$create" ] || echo "You’ll be able to name and approve a private GitHub repository then."
+    fi
+  elif [ -n "$need$create" ]; then
+    [ -z "$create" ] || need="$need
+   gh repo create <name> --private --source . --push"
+    printf '\nFor the agent, after approval%s\n\n' "$need"
+    echo "Next: show the person the commands with any chosen files and repository name."
+    echo "After their approval and any personal steps, run the commands and retry the installer."
+  else
+    echo "Next: retry the installer after the person completes the steps above."
+  fi
   exit 1
 fi
-echo "  installed: $(cd "$tmp/skills" && echo *)"
+done_step "Project ready"
+
+repo=tranman/appspin-skills
+case "$target" in
+  '')
+    step "Finding the latest release on GitHub"
+    ref=$(git ls-remote --tags --refs "https://github.com/$repo" 'v*' | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' \
+      | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+    [ -n "$ref" ] || fix "No release found. Check access to $repo."
+    ref=v$ref
+    done_step "Latest release  $ref"
+    ;;
+  */*#?*) repo=${target%%#*} ref=${target#*#} ;;
+  *) ref=$target ;;
+esac
+
+log=$(mktemp)
+spinner=
+trap 'if [ -n "$spinner" ]; then kill "$spinner" 2>/dev/null || :; fi; rm -f "$log"' EXIT
+if [ -n "$tty" ]; then
+  SECONDS=0
+  spin &
+  spinner=$!
+else
+  step "Preparing skills@1.7.0"
+fi
+cli=$(npx -y --package=skills@1.7.0 -c 'command -v skills' 2> "$log") || cli=
+if [ -n "$spinner" ]; then
+  kill "$spinner"
+  wait "$spinner" 2> /dev/null || :
+  spinner=
+  printf '\r\033[K'
+fi
+if [ -z "$cli" ]; then
+  cat "$log"
+  fix "npm could not prepare the skills CLI."
+fi
+done_step "Skills CLI ready"
+
+# Leave the terminal to Git during authentication, including inside the skills CLI.
+step "Installing $repo @ $ref"
+out=$(DO_NOT_TRACK=1 "$cli" add "$repo#$ref" --skill '*' --agent claude-code codex -y --json 2> "$log") || {
+  cat "$log"
+  printf '%s\n' "$out"
+  fix "The skills CLI could not install $ref. Check the error above."
+}
+installed=$(node -e '
+  const skills = JSON.parse(require("fs").readFileSync(0))
+  if (!skills.some(s => s.name === "appspin-delivery") || skills.some(s => s.status !== "installed" || s.scope !== "project")) process.exit(1)
+  const lock = require("./skills-lock.json")
+  if (skills.some(s => !s.hash || lock.skills[s.name]?.computedHash !== s.hash || lock.skills[s.name].ref !== s.ref)) process.exit(1)
+  console.log(skills.map(s => s.name).join(" "))
+' <<< "$out") || fix "Could not verify the installed skills. Check skills-lock.json."
+done_step "Installed $ref"
+for name in $installed; do printf '   %s\n' "$name"; done
 for dir in .agents/skills/appspin-*/; do
   [ -d "$dir" ] || continue
   name=$(basename "$dir")
-  [ -d "$tmp/skills/$name" ] && continue
-  out=$(skills remove "$name" -y 2>&1) || {
+  case " $installed " in *" $name "*) continue ;; esac
+  node -e 'process.exit(require("./skills-lock.json").skills[process.argv[1]]?.source === process.argv[2] ? 0 : 1)' "$name" "$repo" || continue
+  out=$(DO_NOT_TRACK=1 "$cli" remove "$name" -y 2>&1) || {
     printf '%s\n' "$out"
-    echo "appspin-skills: could not remove $name"
-    exit 1
+    fix "The skills CLI could not remove $name."
   }
-  echo "  removed:   $name (no longer shipped)"
+  echo "   Removed $name (no longer shipped)"
 done
 
-# Adopt decides what it would write; the installer only reports it.
+step "Previewing adoption (Git may ask you to sign in)"
 if ! stale=$(bash .agents/skills/appspin-delivery/scripts/adopt.sh --check "$root"); then
-  echo "Next: fix this, then run the installer again: ${stale:-the adopt check failed and gave no reason}"
-else
-  echo "Skills installed. Project adoption is still pending."
-  if [ -n "$stale" ]; then
-    echo "The adoption script would create or update:"
-    for file in $stale; do
-      echo "  $file"
-    done
-  fi
-  echo "Next: give your coding agent this prompt:"
-  echo "Read .agents/skills/appspin-delivery/SKILL.md and follow the Adopt section for this project. The installer has already run."
+  fix "${stale:-The adoption check failed without a reason.}"
 fi
+done_step "Preview ready"
+printf '\n%sSkills installed. Project adoption is still pending.%s\n' "$bold" "$reset"
+if [ -n "$stale" ]; then
+  printf '\nAdoption would create or update\n'
+  for file in $stale; do printf '   %s\n' "$file"; done
+fi
+if [ -n "$tty" ]; then
+  printf '\n%s╭─ ◆  AppSpin%s  /  Ready for adoption\n%s╰─%s Open your coding agent in %s\n' "$accent" "$reset" "$accent" "$reset" "$root"
+fi
+printf '\n%sNext: give your coding agent this prompt%s\n\n' "$bold" "$reset"
+echo "Read .agents/skills/appspin-delivery/SKILL.md and follow the Adopt section for this project. The installer has already run."

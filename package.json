@@ -5,8 +5,19 @@
   "private": true,
   "description": "Install or update appspin-skills in a repository: npx github:tranman/appspin-skills",
   "repository": "github:tranman/appspin-skills",
+  "files": [
+    "bin",
+    "skills",
+    "INSTALL.md"
+  ],
   "bin": {
     "appspin-skills": "bin/appspin-skills.sh"
+  },
+  "scripts": {
+    "preinstall": "if [ \"$npm_config_global\" = true ]; then echo 'AppSpin skills are pinned per project. Run npx github:tranman/appspin-skills in your project instead.' >&2; exit 1; fi"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
