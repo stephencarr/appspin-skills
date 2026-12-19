@@ -98,7 +98,7 @@ account's errors.
    chat, in a file only you can read.
 
    ```sh
-   mkdir -p ~/.appspin && install -m 600 /dev/null ~/.appspin/cloudflare-observability && read -rs t && [ -n "$t" ] && printf '%s\n' "$t" > ~/.appspin/cloudflare-observability && unset t
+   read -rs t && [ -n "$t" ] && mkdir -p ~/.appspin && install -m 600 /dev/null ~/.appspin/cloudflare-observability && printf '%s\n' "$t" > ~/.appspin/cloudflare-observability && unset t
    ```
 
    Expected: `ls -l ~/.appspin/cloudflare-observability` shows `-rw-------`

@@ -185,7 +185,7 @@ errors() {
   cf() {
     answer=$(printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -sS --max-time 60 -K - "https://api.cloudflare.com/client/v4/$1" 2>&1)
     jq -e .success <<< "$answer" > /dev/null 2>&1 || {
-      jq -er '.errors[0].message' <<< "$answer" 2> /dev/null || echo "$answer" | head -c 300
+      jq -er '.errors[0].message | select(length > 0)' <<< "$answer" 2> /dev/null || echo "$answer" | head -c 300
       return 1
     }
   }
@@ -302,7 +302,7 @@ run() {
   fi
 
   set +e
-  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then rewrite it with \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe only through the browser, never the shell or a fetch tool. A run that could not finish ends with \`incomplete: <reason>\`.${found} $(key .explore.prompt)" \
+  MCP_TIMEOUT=120000 claude -p "Run appspin-explore against $ORIGIN, which is $ENV${account:+, signed in only as \`$account\`}${last:+, with the last report, .explore/last-report.md, as context}. The checkout is commit $sha, which $ENV may not serve. Your memory for this run is .explore/memory-snapshot.md, not the backlog; read it with Read.${log:+ The explore log item is #$log: before rewriting it, read it again with \`gh issue view $log --json body -q .body > .explore/log-current.md\` and Read that file, never the snapshot, then write .explore/log-new.md with Write and run exactly \`gh issue edit $log --body-file .explore/log-new.md\`.} Search files with Grep and Glob, and read them with Read. Observe only through the browser, never the shell or a fetch tool. A run that could not finish ends with \`incomplete: <reason>\`.${found} $(key .explore.prompt)" \
     --setting-sources project --permission-prompts none --no-session-persistence \
     --mcp-config .explore/mcp.json --strict-mcp-config --allowedTools "${allowed[@]}" --disallowedTools "${denied[@]}" \
     --output-format stream-json --verbose > "$out/run.jsonl" 2> "$out/stderr.txt" &
