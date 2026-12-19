@@ -3,12 +3,12 @@
 The project is the folder the person wants to set up, not the AppSpin
 repository this file comes from. Work in the project, and keep the agent
 session there through installation and adoption. The installer needs Node
-22.20 or later (`npx`), `bash`, `git` and the GitHub CLI (`gh`).
+22.20 or later (`npx`), `bash`, `git`, and the GitHub CLI (`gh`).
 
 ## Check the project
 
 Read the project's own agent instructions, such as its `AGENTS.md` or
-`CLAUDE.md`, if it has any. Check its repository root, branch, remotes and
+`CLAUDE.md`, if it has any. Check its repository root, branch, remotes, and
 working tree. The installer installs at the root of the enclosing repository,
 so if the project is inside another repository, confirm which one to set up
 first. Leave unrelated changes alone.
@@ -16,12 +16,13 @@ first. Leave unrelated changes alone.
 If the installer just succeeded and adoption is pending, skip to
 [Adopt the project](#adopt-the-project). If the project already uses AppSpin,
 follow [Install or update the package](skills/appspin-delivery/how-to.md#install-or-update-the-package)
-instead of the first install below.
+for the upgrade checks, then use the noninteractive commands below for the
+selected release.
 
 ## Install the skills
 
 Use `--plain` for every agent run, including retries and updates in a terminal.
-For a first install, run this in the project:
+For the latest release, run this in the project:
 
 ```sh
 npx --no-update-notifier -y github:tranman/appspin-skills --plain
@@ -33,8 +34,7 @@ without `--plain` in their terminal. Outside a repository, terminal mode lets
 the person select a local project, clone from GitHub or create a private
 repository. Confirm the project folder before continuing there.
 
-The command above installs the latest release. If the person chose another
-release, pin it with `npx --no-update-notifier -y github:tranman/appspin-skills vX.Y.Z --plain`.
+If the person chose another release, pin it with `npx --no-update-notifier -y github:tranman/appspin-skills vX.Y.Z --plain`.
 
 - If the installer says **not installed yet**, follow its `Next:` line. The
   person installs the GitHub CLI and signs in to it where listed. Show them

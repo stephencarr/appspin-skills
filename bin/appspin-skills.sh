@@ -101,6 +101,9 @@ if [ -n "$root" ]; then
   if [ .agents/skills -ef skills ]; then
     fix ".agents/skills links to this repository’s own skills/. Choose a different project."
   fi
+  for path in .agents .agents/skills .claude .claude/skills skills-lock.json; do
+    [ ! -L "$path" ] || fix "$path is a symbolic link. Use project-local paths to keep installs isolated."
+  done
   [ ! -s skills-lock.json ] || node -e 'const l = JSON.parse(require("fs").readFileSync("skills-lock.json")); process.exit(l.version === 1 && l.skills?.constructor === Object ? 0 : 1)' 2> /dev/null \
     || fix "Repair skills-lock.json as a version 1 lock, keeping other packages’ entries."
 fi
@@ -261,10 +264,11 @@ for dir in .agents/skills/appspin-*/; do
   name=$(basename "$dir")
   case " $installed " in *" $name "*) continue ;; esac
   node -e 'process.exit(require("./skills-lock.json").skills[process.argv[1]]?.source === process.argv[2] ? 0 : 1)' "$name" "$repo" || continue
-  out=$(DO_NOT_TRACK=1 "$cli" remove "$name" -y 2>&1) || {
+  out=$(DO_NOT_TRACK=1 "$cli" remove "$name" --agent claude-code codex -y 2>&1) || {
     printf '%s\n' "$out"
     fix "The skills CLI could not remove $name."
   }
+  [ ! -d "$dir" ] || fix "$name is still installed. Check whether another agent uses it."
   echo "   Removed $name (no longer shipped)"
 done
 
