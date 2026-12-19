@@ -156,6 +156,10 @@ npx skills add tranman/appspin-skills#v0.96.0 --skill appspin-write
 
 [**superpowers**](https://github.com/obra/superpowers) — Planning and building skills for agents. Not required, but recommended.
 
+## Contributing
+
+To work on AppSpin itself, see [how to set up your checkout, test changes, and open a pull request](CONTRIBUTING.md).
+
 <br>
 
 ---

@@ -15,7 +15,10 @@
     "appspin-skills": "bin/appspin-skills.sh"
   },
   "scripts": {
-    "preinstall": "if [ \"$npm_config_global\" = true ]; then echo 'AppSpin skills are pinned per project. Run npx github:tranman/appspin-skills in your project instead.' >&2; exit 1; fi"
+    "preinstall": "if [ \"$npm_config_global\" = true ]; then echo 'AppSpin skills are pinned per project. Run npx github:tranman/appspin-skills in your project instead.' >&2; exit 1; fi",
+    "test": "node --test tests/installer.test.mjs",
+    "verify": "bash -n bin/appspin-skills.sh && node --check bin/setup.mjs && prettier --check bin/* tests/*.mjs package.json && npm test",
+    "smoke": "node --test tests/smoke.mjs"
   },
   "dependencies": {
     "@clack/prompts": "1.9.0"
