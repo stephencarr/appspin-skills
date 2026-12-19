@@ -133,9 +133,9 @@ run it again here. Each piece's file, and who owns it, is in the reference's
    step 5 could not, and report each result; adoption is done only when they
    all pass, the staging gate's jobs on the merge commit included. A failure is
    fixed on a new branch. An App's `environments.staging` in `delivery.json`
-   turns its staging gate on: adopt then writes the gate's workflow, and
-   promote requires its `staging-smoke` and `staging-e2e` checks. Adopt's
-   branch has it, since the first merge deploys staging. For an App with no
+   turns its staging gate on: adopt then writes the gate's workflow, whose
+   checks promote requires. Adopt's branch has the workflow, since the first
+   merge deploys staging. For an App with no
    staging, say once: "with no staging, migrations and the merged build are
    first tested on production". Promote stays the operator's.
 
@@ -335,9 +335,7 @@ the agent starts it, as below.
 
 A failure before the move changes nothing but what a migration did; after
 it, promote prints the go-back command, or, when only the deploy tag failed,
-the command that writes it. For an App with staging, the CI it checks always includes the staging
-gate's `staging-smoke` and `staging-e2e`. To go
-back, see [the how-to](how-to.md#go-back-to-an-earlier-release).
+the command that writes it. To go back, see [the how-to](how-to.md#go-back-to-an-earlier-release).
 
 - **A Cloudflare worker's** candidate is the version the merge's deploy
   workflow uploaded for that commit, tagged with it; promote smokes the
@@ -353,3 +351,23 @@ back, see [the how-to](how-to.md#go-back-to-an-earlier-release).
 After an App's promote, register the monitor's check, as its reference says,
 where the commit production now serves sets `roles.monitor` and no older deploy
 tag's commit does, so it registers once.
+
+## Open an incident item
+
+When an App's promote prints `back`, or the operator says users saw an outage,
+one `Incident:` item records it. The broken release is the one production went
+back from, or the one serving during the outage. Use the open item for that
+release's bug, or an open `Incident:` item for it, putting `Incident:` before a
+bug item's title; else open one titled `Incident: production went back from <a>
+to <b>` or `Incident: <what users saw>`, linking the promote run where there is
+one. If the operator says the go-back was a test, or drops it without production
+moving, close an item the go-back opened as won't do with that reason, or take
+`Incident:` off a reused item's title. When the monitor or production's errors
+suggest users were hit, ask the operator, and record an incident only on their
+word.
+
+An incident item has the [item template](assets/templates/item.md)'s sections.
+Before the fix's pull request opens, fill in its **Outcome** with the operator:
+what users saw, for how long, how it was noticed, and the cause, naming no one as
+at fault. It closes as done when that pull request merges, or on the operator's
+word when there is no fix. A follow-up beyond the fix is an item of its own.

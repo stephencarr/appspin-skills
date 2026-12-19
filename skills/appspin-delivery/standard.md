@@ -451,8 +451,9 @@ Monitor finds what the checks missed and turns it into backlog items for
 After each run, its block goes into the `explore log` backlog item, as the
 explore skill describes. When the App's host groups production's errors, a
 scheduled run's report also lists those that are new or returned since the last
-run that read them. That needs a read-only token you make once per machine, as
-the [how-to](how-to.md#set-up-cloudflare) says.
+run that read them. On Cloudflare, that needs a read-only token you make once
+per machine, as the [how-to](how-to.md#set-up-cloudflare) says. An error users hit between runs
+waits for the next report.
 
 An App's production is also watched from outside its host, by the monitor
 [role](#roles-and-adapters). It requests production's health address at least
@@ -466,6 +467,14 @@ it again. To stop that, file it and close it as "won't do", which GitHub calls
 "not planned". The filed item's body opens with the `Key:` line that the
 [`appspin-explore` skill](../appspin-explore/SKILL.md) describes, and that skill
 also says how findings are written and how long a run goes on.
+
+Some items record harm rather than a finding. An incident is an App's
+production going back to an older release, or an outage you say users saw. Each
+is recorded on one `Incident:` item, the release's bug item where one is filed,
+which says what users saw, for how long, how it was noticed, and the cause,
+naming no one as at fault, filled in before the fix's pull request. A go-back you
+call a test records no incident. The item closes like any other, and a follow-up
+is an item of its own.
 
 Over time, runs should find less and less. If findings keep coming, things break
 faster than they are fixed.

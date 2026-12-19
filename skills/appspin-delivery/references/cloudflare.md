@@ -82,13 +82,11 @@ Settings read filled in:
 https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&name=<app>
 ```
 
-For a new App the operator keeps **Entire Account**, since the workers do not
-exist yet; for an App whose workers exist, they pick those workers. They create
-the token and paste it into `gh secret set CLOUDFLARE_API_TOKEN` in a terminal
-of their own, not the agent's: a command the agent runs, Claude Code's `!`
-included, gives gh no input and stores an empty secret. Never ask for its
-value: it reaches no chat, file, or repository. The
-paste is their "yes" for the subdomain lookup below, and their "merge" of adopt's
+The operator creates the token and stores it as the how-to guides'
+[Set up Cloudflare](../how-to.md#set-up-cloudflare) says. Never ask for its
+value: it reaches no chat, file, or repository. Never run `gh secret set` for
+them: a command the agent runs, Claude Code's `!` included, stores an empty
+secret. Their storing it is their "yes" for the subdomain lookup below, and their "merge" of adopt's
 pull request is the "yes" for what the merge creates.
 
 ## The addresses
@@ -164,11 +162,10 @@ change to it in the same file fails; use a plain `CREATE TABLE` for a new one.
    Expected: the task runner's dry run, such as `make -n migrate`, prints the
    command.
 
-2. With Supabase, the operator sets the `DATABASE_URL` secret in each of the
-   repository's `staging` and `production` environments before the next merge,
-   to that environment's address on Supabase's session pooler, port 5432; the
-   direct address needs IPv6, which many hosts lack. Expected: each environment
-   lists the secret.
+2. With Supabase, the operator sets the `DATABASE_URL` secret before the next
+   merge, as the how-to guides'
+   [Migrate a database](../how-to.md#migrate-a-database) says. Expected: the
+   `staging` and `production` environments list the secret.
 3. Add `"migrate": true` to the `delivery.json` file. Expected: where the App has
    staging, the next merge's `deploy (staging)` job log shows the migrations
    applied before the deploy; the next promote prints a `migrate` line.
@@ -232,20 +229,12 @@ lines into issues. Adopt sets
 [The settings promote applies](#the-settings-promote-applies) says, and going
 back to a commit without it turns Issues off.
 
-A scheduled explore run reads the 100 issues the production worker showed most
-recently, from this endpoint:
-
-```
-GET /accounts/<account>/workers/observability/issues?service=<worker>&orderBy=lastObserved&order=desc&perPage=100
-```
-
-Of those, the run keeps the new ones, first seen after the last passed run that
-read them, and the returned ones, active again since then. That run's time is
-in the `.explore/errors-since` file; a first run looks back a day. When the
-worker has more issues and all 100 were seen after that time, the report says
-more may not have been read. The time then stays, so the next run looks again.
-The report links the worker's Issues page, because the API gives no link per
-issue.
+A scheduled explore run lists the issues first seen since the last passed run
+that read them, and those active again since then. That run's time is in the
+`.explore/errors-since` file; a first run looks back a day. A run reads the 100
+most recent issues; when all 100 were seen since that run and the worker has
+more, the report says more may not have been read, and the next run looks again. The report links the
+worker's Issues page, because the API gives no link per issue.
 
 The run reads the operator's read-only token from the
 `~/.appspin/cloudflare-observability` file, made as the how-to guides'
@@ -253,8 +242,3 @@ The run reads the operator's read-only token from the
 that reaches more than one account, so a machine's runs read one account's
 errors. When it cannot read them, such as without the token, the run still
 explores, and its report says why.
-
-## The human steps
-
-They are in the how-to guides' [Set up
-Cloudflare](../how-to.md#set-up-cloudflare).

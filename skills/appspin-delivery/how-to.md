@@ -59,9 +59,8 @@ An App on Cloudflare Workers deploys through two of the package's GitHub
 Actions workflows, with one Cloudflare token kept as a secret of the
 repository. A new App's first merge creates its two workers, `<app>` and
 `<app>-staging`, and any database they bind. You take these steps once per App,
-and the agent does the rest. Steps 6 and 7 give scheduled explore runs a second,
-read-only token, once per machine; a machine's runs read one Cloudflare
-account's errors.
+and the agent does the rest. Steps 6 and 7, once per machine, make a read-only
+token so scheduled explore runs can list production's errors.
 
 1. If you have no Cloudflare account, create one. Expected: you can sign in to
    the Cloudflare dashboard.
@@ -110,13 +109,14 @@ For an App on Workers with a D1 or Supabase database, the agent sets up its
 migrations, as the Cloudflare reference's
 [Migrations](references/cloudflare.md#migrations) says. Then each merge's deploy
 runs them on staging, where the App has staging. Promote runs them on
-production before the candidate's `smoke`, and skips them when it goes back to
-an older commit. Your part is any secret they read, set as step 5 of
+production before the candidate's `smoke`, and skips them for a commit older
+than a release or than production's. Your part is any secret they read, set as step 5 of
 [Set up Cloudflare](#set-up-cloudflare) says. For Supabase, that is the
-`DATABASE_URL` secret, each environment's address on Supabase's session pooler,
-port 5432. A migration only
-adds, as the [standard](standard.md#database-migrations) says, until a later
-item removes or constrains what it added.
+`DATABASE_URL` secret in the `staging` and `production` environments, each
+environment's address on Supabase's session pooler, port 5432. The direct address needs IPv6,
+which many hosts lack. A migration only adds, as the
+[standard](standard.md#database-migrations) says, until a later item removes or
+constrains what it added.
 
 ### Remove or constrain a column or table
 
@@ -256,8 +256,13 @@ For an App:
    that passed smoke. Choose the newest tag from before the broken release. Its
    name works in place of `<sha>`.
 
-2. Tell the agent "yes" to promote `<sha>`. Expected: the same lines as a release, ending with
+2. Tell the agent "yes" to promote `<sha>`. Expected: the same lines as a release, with a
+   `back` line reading `from <a> to <b>` before `moved`, ending with
    `production now serves <id>`.
+3. With the agent, fill in the incident item for the go-back: what users saw,
+   for how long, how it was noticed, and the cause. If the go-back was a test,
+   say so instead. Expected: the item's **Outcome** says all four, or, for a
+   test, no item stays marked `Incident:` for the go-back.
 
 Going back leaves the database as it is, and the older build runs on it, since
 a migration only adds. The exception is a removal or a constraint: do not go

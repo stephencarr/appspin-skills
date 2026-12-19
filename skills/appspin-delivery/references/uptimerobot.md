@@ -4,8 +4,7 @@ This page describes the reference implementation of an App's monitor role on
 UptimeRobot, the default adopt offers, where `roles.monitor` is `uptimerobot`.
 A free account requests production's `/health` every five minutes from outside
 the App's host. It emails the operator when production fails and when it
-recovers. It judges by the status code alone, which is why `/health` answers
-503 when the App's database check fails. Last checked 2026-12.
+recovers. Last checked 2026-12.
 
 ## Register the check
 

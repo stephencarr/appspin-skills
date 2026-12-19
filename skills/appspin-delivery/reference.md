@@ -123,10 +123,8 @@ in an item titled `Settled:`. Each is closed only on a person's word, with the
 reason added first.
 
 A `Settled:` item's body is the reason and a `Covers:` line naming the file or
-behaviour the finding is about. Later reviews raise the finding again only on a
-branch that changes what that line names. An item filed before `Covers:` lines
-has none, and they raise its finding again on a branch that changes what the
-item is about.
+behaviour the finding is about, which the
+[`appspin-review`](../appspin-review/SKILL.md) skill reads.
 
 ## The manifest
 
@@ -160,13 +158,9 @@ hosts through the adapters. None of them reads any other key.
 
 `ci.required` lists each further check, such as the deploy's `deploy (production)`, by the
 one name CI reports for it on a merge, run by hand, or skipped, so no name is
-built from an expression. A check that never ran has not passed, so promote
-refuses a required check that is missing or skipped, as well as one that failed.
-A rerun of a required check counts at its latest attempt, and each run that
-reports a required check must pass. Only `verify`, the checks listed here, and,
-for an App with staging, the staging gate's two checks block promote.
-Promote reads `ci.required` from the clone. A commit that a deploy tag records
-passed its checks when it went live, so promote takes that record instead, and going back is never blocked by a check added or renamed since.
+built from an expression. Promote reads `ci.required` from the clone; the
+standard's [Deploy](standard.md#deploy) says which checks block a promote and
+how.
 
 The `accounts.signIn` command drives the real sign-in form. It confirms that it
 reached a page only a signed-in user sees, or exits non-zero. It saves the

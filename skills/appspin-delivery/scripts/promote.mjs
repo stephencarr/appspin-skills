@@ -168,11 +168,9 @@ async function releaseApp() {
   if (!serving) {
     // The candidate shares production's database, so the commit's own migrations run before its smoke.
     const stays = "Traffic did not move; any migration that ran stays applied.";
+    const back = before.commit && git("merge-base", "--is-ancestor", sha, before.commit).status === 0;
     // An older commit's migrations have all run, and its tree lacks newer files, which a tool such as Supabase's refuses.
-    const older =
-      manifest.migrate &&
-      (git("tag", "--no-merged", sha, "-l", "deploy/production/*").out !== "" ||
-        (before.commit && git("merge-base", "--is-ancestor", sha, before.commit).status === 0));
+    const older = manifest.migrate && (git("tag", "--no-merged", sha, "-l", "deploy/production/*").out !== "" || back);
     if (older) line("migrate", `skipped: ${id7(sha)} is older than a release or production`);
     const migrated = manifest.migrate && !older;
     if (migrated) {
@@ -184,6 +182,7 @@ async function releaseApp() {
     }
     if (!smoke("candidate", candidate.url, tree))
       refuse("the candidate failed smoke.", migrated ? stays : "Nothing moved.");
+    if (back) line("back", `from ${id7(before.commit)} to ${id7(sha)}`);
     await call(
       "deploy",
       "promote",
