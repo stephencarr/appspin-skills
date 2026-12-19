@@ -96,5 +96,13 @@ done
 if ! stale=$(bash .agents/skills/appspin-delivery/scripts/adopt.sh --check "$root"); then
   echo "Next: fix this, then run the installer again: ${stale:-the adopt check failed and gave no reason}"
 else
-  echo "Next: adopt the project${stale:+; it would update: $stale}."
+  echo "Skills installed. Project adoption is still pending."
+  if [ -n "$stale" ]; then
+    echo "The adoption script would create or update:"
+    for file in $stale; do
+      echo "  $file"
+    done
+  fi
+  echo "Next: give your coding agent this prompt:"
+  echo "Read .agents/skills/appspin-delivery/SKILL.md and follow the Adopt section for this project. The installer has already run."
 fi

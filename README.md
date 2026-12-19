@@ -149,17 +149,21 @@ and states the rules each phase keeps.
 
 ## Get started
 
-If you are new to the package, run the installer in an empty folder first. In
-an agent session there, send:
+Open your coding agent in the project's folder. For a first trial, use an
+empty folder instead. Paste this prompt:
 
 ```text
-npx github:tranman/appspin-skills
+Fetch https://raw.githubusercontent.com/tranman/appspin-skills/main/INSTALL.md and follow it to set up AppSpin in this folder.
 ```
 
-The agent takes you once round the loop with a small App, from a first item to
-a release in production. Once you have seen it, run the same command in your
-project's folder, and the agent sets the project up on its own branch for your
-review. In the trial, at each step it says what happens and the word you say next.
+If your agent cannot fetch the [setup guide](INSTALL.md), run
+`npx github:tranman/appspin-skills` in the project's folder and give your
+agent the installer's full output.
+
+In an existing project, the agent guides you through setup on a branch for
+review. In an empty folder, choose the trial to take a small App from a first
+item to a release in production. At each step of the trial the agent tells you
+what happens and the word you say next.
 You sign in to GitHub and, for an App, to Cloudflare, where you create one token;
 you approve, merge, and release each change.
 
