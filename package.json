@@ -8,7 +8,8 @@
   "files": [
     "bin",
     "skills",
-    "INSTALL.md"
+    "INSTALL.md",
+    "MIGRATE-TO-MAIN.md"
   ],
   "bin": {
     "appspin-skills": "bin/appspin-skills.sh"

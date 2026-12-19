@@ -19,6 +19,10 @@ The agent writes code on its own branch. Machines check it the same way every ti
 
 ## Quick Start
 
+AppSpin currently supports only `main` as the default (root) branch. You can
+work on feature branches. If your repository uses another default, see
+[Migrate to main](MIGRATE-TO-MAIN.md) before installing.
+
 Open your coding agent in the project folder and paste:
 
 ```

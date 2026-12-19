@@ -67,10 +67,19 @@ fix() {
   printf '\n%sNext: fix this%s, then run the installer again. %s\n' "$bold" "$reset" "$1"
   exit 1
 }
+require_main() {
+  printf '\n%s◆  %s%s\n' "$accent" "$1" "$reset"
+  echo "   AppSpin currently supports only main as the default (root) branch."
+  echo "   Installation stopped. No branches were changed."
+  printf '\n%sNext: fix this%s with the repository owner before retrying.\n' "$bold" "$reset"
+  printf '\n%sHow to migrate to main%s\n' "$bold" "$reset"
+  node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "${installer%/*}/../MIGRATE-TO-MAIN.md"
+  exit 1
+}
 
 root=$(git rev-parse --show-toplevel 2> /dev/null) || root=
+installer=$(node -p 'require("fs").realpathSync(process.argv[1])' "$0")
 if [ -n "$tty" ]; then
-  installer=$(node -p 'require("fs").realpathSync(process.argv[1])' "$0")
   node "${installer%/*}/setup.mjs" --banner "${root:-$PWD}"
 else
   printf 'appspin-skills  %s\n' "${root:-$PWD}"
@@ -130,21 +139,33 @@ command -v gh > /dev/null || personal="$personal
    Install the GitHub CLI from https://cli.github.com"
 if [ -z "$root" ] || ! git remote get-url origin > /dev/null 2>&1; then
   create=1
-  [ -z "$root" ] || [ "$(git symbolic-ref -q --short HEAD)" = main ] || need="$need
-   git switch -c main"
+  if [ -n "$root" ] && [ "$(git symbolic-ref -q --short HEAD)" != main ]; then
+    git rev-parse -q --verify refs/heads/main > /dev/null || require_main "This local repository has no main branch."
+    need="$need
+   git switch main"
+  fi
   if [ -z "$tty" ] || { [ -n "$root" ] && [ -n "$need" ]; }; then
     gh auth status > /dev/null 2>&1 || personal="$personal
    Sign in with gh auth login"
   fi
-elif ! git rev-parse -q --verify refs/remotes/origin/main > /dev/null; then
-  echo "   Checking for main on origin. Git may ask you to sign in."
-  rc=0
-  git ls-remote -q --exit-code origin refs/heads/main > /dev/null || rc=$?
-  case $rc in
-    0) ;;
-    2) need="$need
-   git push -u origin main" ;;
-    *) fix "Check access to origin. If Git needs you to sign in, run the installer in a terminal." ;;
+else
+  if head=$(git rev-parse -q --verify --symbolic-full-name refs/remotes/origin/HEAD); then
+    default=${head#refs/remotes/origin/}
+  else
+    echo "   Checking the default branch on origin. Git may ask you to sign in."
+    refs=$(git ls-remote -q --symref origin HEAD refs/heads/main) \
+      || fix "Check access to origin. If Git needs you to sign in, run the installer in a terminal."
+    default=$(printf '%s\n' "$refs" | sed -n 's|^ref: refs/heads/\(.*\)[[:space:]]HEAD$|\1|p')
+    [ -n "$default" ] || [ -z "$refs" ] || require_main "Could not identify the default branch on origin."
+  fi
+  case "$default" in
+    main) ;;
+    '')
+      git rev-parse -q --verify refs/heads/main > /dev/null || require_main "There is no local main branch to publish."
+      need="$need
+   git push -u origin main"
+      ;;
+    *) require_main "This project uses $default as its default branch." ;;
   esac
 fi
 

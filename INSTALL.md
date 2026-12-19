@@ -13,6 +13,11 @@ working tree. The installer installs at the root of the enclosing repository,
 so if the project is inside another repository, confirm which one to set up
 first. Leave unrelated changes alone.
 
+AppSpin currently supports only `main` as the default (root) branch. Feature
+branches are fine. If the installer reports a different default, stop and
+share [Migrate to main](MIGRATE-TO-MAIN.md) with the person. Leave branch
+migration to the repository owner.
+
 If the installer just succeeded and adoption is pending, skip to
 [Adopt the project](#adopt-the-project). If the project already uses AppSpin,
 follow [Install or update the package](skills/appspin-delivery/how-to.md#install-or-update-the-package)
