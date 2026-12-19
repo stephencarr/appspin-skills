@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -23,7 +24,12 @@ function fixture(t) {
   const project = join(dir, "project");
   mkdirSync(home);
   mkdirSync(project);
-  const env = { HOME: home, PATH: dir + ":" + process.env.PATH };
+  const env = {
+    HOME: home,
+    PATH: dir + ":" + process.env.PATH,
+    GIT_ALLOW_PROTOCOL: "file",
+    GIT_CEILING_DIRECTORIES: realpathSync(dir),
+  };
   const stub = (name, script) => writeFileSync(join(dir, name), "#!/bin/bash\nset -eu\n" + script, { mode: 0o755 });
   stub("gh", '[[ "$*" == "auth status" ]]');
   stub("npx", "exit 1");
@@ -93,6 +99,7 @@ test("fresh folders get actionable agent instructions without writes", (t) => {
     const { status, stdout } = run(project, args);
     assert.equal(status, 1);
     assert.match(stdout, /not installed yet/);
+    assert.match(stdout, /git init -b main/);
     assert.match(stdout, /Next: .*approval/s);
     assert.doesNotMatch(stdout, /\x1b/);
     assert.deepEqual(readdirSync(project), []);

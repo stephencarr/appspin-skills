@@ -31,8 +31,8 @@ project that adopts a release.
 
 Use the smallest change that solves the problem. Explain new dependencies,
 especially ones the installer fetches on every fresh installation. Keep Bash
-compatible with the version macOS includes. Use a one-line comment only when the code would
-otherwise look wrong.
+compatible with the version macOS includes. Use a one-line comment only when
+the code would otherwise look wrong.
 
 ## Test the change
 
@@ -42,7 +42,8 @@ installation stops. Avoid assertions about exact terminal formatting.
 
 - `npm test` runs the Node test suite in temporary folders with local substitutes
   for external services.
-- `npm run verify` also checks syntax and formatting of the installer and tests.
+- `npm run verify` runs the test suite and checks the syntax and formatting of
+  the installer and tests.
 - `npm run smoke` packs this checkout, runs the packaged command in a temporary
   project, and checks that npm refuses a global install.
 
@@ -55,10 +56,13 @@ check that the agent flags a sample sentence that breaks it.
 
 ### Try the terminal menus
 
-For terminal changes, check narrow windows, keyboard navigation, and cancellation.
 After installing dependencies, run this example from your checkout in Bash or Zsh.
-When the menu appears, choose **Exit without installing**. The final command
-removes the temporary folder only if it is empty.
+If you have user-level AppSpin skills, the installer stops before the menu.
+Check that the warning names your copies. Leave them in place.
+
+When the menu appears, check that you can read every option in a narrow window.
+Use the arrow keys to select **Exit without installing**. Press Enter.
+The installer should leave the temporary folder empty so `rmdir` succeeds.
 
 ```sh
 installer="$PWD/bin/appspin-skills.sh"
@@ -70,9 +74,9 @@ rmdir "$project"
 ## Open a pull request
 
 Describe the problem, the design, and any trade-offs. If there’s an issue,
-link it. Include an **Upgrade** line for existing
-projects, a **Seen** section with commands and results, and a **Review** section
-with findings and outstanding questions.
+link it. Include an **Upgrade** line for existing projects, a **Seen** section
+with commands and results, and a **Review** section with findings and
+outstanding questions.
 
 Distinguish simulated interactions from live checks. Remove credentials,
 private paths, and private repository names from examples and screenshots.

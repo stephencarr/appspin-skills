@@ -16,7 +16,7 @@ test("the package installs locally, starts its UI and refuses a global install",
     encoding: "utf8",
     timeout: 120000,
   };
-  execFileSync("npm", ["install", "--no-save", "--no-audit", "--no-fund", pkg], options);
+  execFileSync("npm", ["install", "--prefix", dir, "--no-save", "--no-audit", "--no-fund", pkg], options);
   const ui = join(dir, "node_modules/appspin-skills/bin/setup.mjs");
   assert.match(execFileSync(process.execPath, [ui, "--banner", dir], options), /AppSpin/);
   const local = spawnSync(join(dir, "node_modules/.bin/appspin-skills"), ["--plain"], options);
